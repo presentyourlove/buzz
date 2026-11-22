@@ -1546,6 +1546,27 @@ just reset          # ⚠️  Wipe data + recreate
     - `%LOCALAPPDATA%\Buzz\checkpoints\`：清空過期快照檔（備份於 `checkpoints_backup_20261122`）。
     - `README.md`：記錄 Phase 69 快照清理與底層模型防呆實作。
 
+### [Phase 70] Tools Path Healing, Agent Rescue & Upstream Lossless Upgrade (2026-11-22)
+- **特工停擺事故搶救、外部工具路徑復原與進程池平滑重啟**：
+  - **根本原因查明**：先前將 `C:\私人\tools\` 下的所有檔案搬移至 `C:\私人\ai agent\buzz\tools\`，導致特工 Fizz 的 MCP (`C:\私人\tools\buzz-composite-mcp.exe`) 執行時拋出 `Cannot find module 'C:\私人\tools\buzz-composite-mcp.mjs' (MODULE_NOT_FOUND)`，進而引發 ACP 連鎖崩潰並進入長達 254 秒的指數退避重試隊列。
+  - **路徑雙向復原**：將 `C:\私人\ai agent\buzz\tools\*` 完整同步複製回 `C:\私人\tools\`，實測 `buzz-composite-mcp.exe` stdio 協定握手（`initialize`）100% 成功回傳 `serverInfo: { name: "buzz-composite-mcp", version: "1.0.0" }`。
+  - **進程池平滑重啟**：安全終止卡在指數退避隊列的舊進程，由 Buzz 守護進程自動拉起全新 `buzz-acp` 與 `buzz-agent` 實例群，特工通訊完全復原。
+- **里程碑標籤與 GitHub 安全性查明**：
+  - **標籤存在性查明**：確認 `checkpoint-20261117-stable` 完整保存在本地 Git 倉庫中（commit `d58cae8ba`）。當初未執行 `git push origin --tags`，因此遠端 GitHub 無該標籤。
+  - **公開倉庫機敏防護審核**：經評估 `presentyourlove/buzz` 為公開 (Public) 倉庫，若推送包含本地機敏設定、金鑰與 Prompt 之版本將產生洩漏風險。因此確立**純本地無損升級、絕不上傳 GitHub**之資安保護方針。
+- **官方 Upstream 無損升級與全量測試驗證**：
+  - **建立安全防禦分支**：建立 `backup/pre-upgrade-20261122` 本地快照分支，隨時可秒級回滾。
+  - **無損合併 upstream/main**：成功以 ORT 策略合併官方最新 3 項提交（`0e7fd48d4`, `80131055d`, `738213094`），零衝突（36 files changed, 2070 insertions, 220 deletions）。
+  - **全量測試驗證**：
+    - Python 單元測試：`python -m pytest ...` **28/28 passed (100%)**
+    - Rust Triple-Gate 測試：`cargo test -p buzz-agent --test three_tier_gate_tests` **5/5 passed (100%)**
+    - Rust 觸發器生命週期測試：`cargo test -p buzz-agent --test trigger_runtime_lifecycle_tests` **3/3 passed (100%)**
+- **檔案變更清單 (File Inventory)**：
+  - **修改 (Modified)**：
+    - `.gitignore`：加入本地額外 target 與 tools 防護規則，避免機敏檔案與臨時檔案外洩
+    - `README.md`：記錄 Phase 70 特工搶救、路徑復原與官方 Upstream 無損合併
+    - upstream/main 合併所引進之 36 個檔案（包含 `counted_http_client.dart`, `relay_session_diagnostics.dart` 等）
+
 ---
 
 <p align="center">
