@@ -1567,6 +1567,17 @@ just reset          # ⚠️  Wipe data + recreate
     - `README.md`：記錄 Phase 70 特工搶救、路徑復原與官方 Upstream 無損合併
     - upstream/main 合併所引進之 36 個檔案（包含 `counted_http_client.dart`, `relay_session_diagnostics.dart` 等）
 
+### [Phase 71] Private Repository Synchronization & Dual-Version Backup (2026-11-22)
+- **私人倉庫安全同步與雙軌版本遠端備份**：
+  - **私有遠端配置**：新增 `private` 遠端指向 `https://github.com/presentyourlove/buzz.mine.git`，維持與公開倉庫 (`origin`) 嚴格隔離。
+  - **Stable 里程碑標籤推送**：將本地保管之穩態標籤 `checkpoint-20261117-stable`（指向 commit `d58cae8ba`）完整同步至私人倉庫。
+  - **最新全量版本推送**：將當前完成 Phase 64~70 所有後台架構演進、模型防呆與官方 Upstream 合流之最新狀態（commit `334ce82f1`）同步推送到私人倉庫之 `main` 與 `feature/custom-local-core` 分支。
+  - **快照分支同步**：同步推送升級前安全備份分支 `backup/pre-upgrade-20261122`。
+  - **完整性驗收**：經 `git ls-remote private` 檢驗，所有遠端引用之 SHA-1 雜湊與本機完全吻合。
+- **檔案清單 (File Inventory)**：
+  - **修改 (Modified)**：
+    - `README.md`：記錄 Phase 71 私人倉庫同步與版本備份
+
 ---
 
 <p align="center">
