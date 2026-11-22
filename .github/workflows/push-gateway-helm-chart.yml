@@ -1,7 +1,8 @@
 name: push gateway helm chart
 
 on:
-  workflow_dispatch:
+  workflow_dispatch: # 節省 GitHub Actions 配額：私人倉庫改為按需手動觸發
+  # ── 原有自動觸發已註解 (避免每次 push 浪費每月 2000 分鐘免費額度) ──
     inputs:
       version:
         description: "Chart semver (without push-chart-v prefix)"
@@ -9,13 +10,13 @@ on:
       ref:
         description: "Matching push-chart-v tag"
         required: true
-  push:
-    tags: ["push-chart-v[0-9]*"]
-  pull_request:
-    paths:
-      - "deploy/charts/buzz-push-gateway/**"
-      - "crates/buzz-push-gateway/src/config.rs"
-      - ".github/workflows/push-gateway-helm-chart.yml"
+  #   push:
+  #     tags: ["push-chart-v[0-9]*"]
+  #   pull_request:
+  #     paths:
+  #       - "deploy/charts/buzz-push-gateway/**"
+  #       - "crates/buzz-push-gateway/src/config.rs"
+  #       - ".github/workflows/push-gateway-helm-chart.yml"
 permissions: {}
 env:
   CHART_REPO: oci://ghcr.io/block/buzz/charts

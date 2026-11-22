@@ -60,39 +60,40 @@ name: Docker image
 # scripts/test-relay-image-eligibility-workflow.sh checks every exclusion
 # against .dockerignore.
 on:
-  push:
-    branches: [main]
-    tags: ["relay-v[0-9]*"]
-    paths:
-      - "**"
-      - "!desktop/**"
-      - "!mobile/**"
-      - "!docs/**"
-      - "!bin/**"
-      - "!sidecars/**"
-      - "!.github/**"
-      - ".github/workflows/docker.yml"
-  pull_request:
-    paths:
-      - "Dockerfile"
-      - "Dockerfile.push-gateway"
-      - ".dockerignore"
-      - ".github/workflows/docker.yml"
-      - "deploy/charts/buzz/Chart.yaml"
-      - "scripts/create-deployment-eligibility-predicate.jq"
-      - "scripts/select-qualified-ci-run.jq"
-      - "scripts/test-relay-image-eligibility-workflow.sh"
-      - "scripts/push-gateway-image-inputs-changed.sh"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "rust-toolchain.toml"
-      - "crates/**"
-      - "web/**"
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
-      - "patches/**"
-  workflow_dispatch:
+  workflow_dispatch: # 節省 GitHub Actions 配額：私人倉庫改為按需手動觸發
+  # ── 原有自動觸發已註解 (避免每次 push 浪費每月 2000 分鐘免費額度) ──
+  #   push:
+  #     branches: [main]
+  #     tags: ["relay-v[0-9]*"]
+  #     paths:
+  #       - "**"
+  #       - "!desktop/**"
+  #       - "!mobile/**"
+  #       - "!docs/**"
+  #       - "!bin/**"
+  #       - "!sidecars/**"
+  #       - "!.github/**"
+  #       - ".github/workflows/docker.yml"
+  #   pull_request:
+  #     paths:
+  #       - "Dockerfile"
+  #       - "Dockerfile.push-gateway"
+  #       - ".dockerignore"
+  #       - ".github/workflows/docker.yml"
+  #       - "deploy/charts/buzz/Chart.yaml"
+  #       - "scripts/create-deployment-eligibility-predicate.jq"
+  #       - "scripts/select-qualified-ci-run.jq"
+  #       - "scripts/test-relay-image-eligibility-workflow.sh"
+  #       - "scripts/push-gateway-image-inputs-changed.sh"
+  #       - "Cargo.toml"
+  #       - "Cargo.lock"
+  #       - "rust-toolchain.toml"
+  #       - "crates/**"
+  #       - "web/**"
+  #       - "package.json"
+  #       - "pnpm-lock.yaml"
+  #       - "pnpm-workspace.yaml"
+  #       - "patches/**"
     inputs:
       version:
         description: "Semver version e.g. 0.3.0 (no relay-v prefix) — for relay-tag rescue dispatch"

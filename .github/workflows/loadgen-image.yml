@@ -18,23 +18,24 @@ name: Loadgen image
 # Change visibility). Subsequent pushes keep the visibility.
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "Dockerfile.loadgen"
-      - ".github/workflows/loadgen-image.yml"
-      - ".cargo/config.toml"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "rust-toolchain.toml"
-      - "crates/buzz-test-client/**"
-      - "crates/buzz-ws-client/**"
-      - "crates/buzz-core/**"
-  pull_request:
-    paths:
-      - "Dockerfile.loadgen"
-      - ".github/workflows/loadgen-image.yml"
-  workflow_dispatch: {}
+  workflow_dispatch: # 節省 GitHub Actions 配額：私人倉庫改為按需手動觸發
+  # ── 原有自動觸發已註解 (避免每次 push 浪費每月 2000 分鐘免費額度) ──
+  #   push:
+  #     branches: [main]
+  #     paths:
+  #       - "Dockerfile.loadgen"
+  #       - ".github/workflows/loadgen-image.yml"
+  #       - ".cargo/config.toml"
+  #       - "Cargo.toml"
+  #       - "Cargo.lock"
+  #       - "rust-toolchain.toml"
+  #       - "crates/buzz-test-client/**"
+  #       - "crates/buzz-ws-client/**"
+  #       - "crates/buzz-core/**"
+  #   pull_request:
+  #     paths:
+  #       - "Dockerfile.loadgen"
+  #       - ".github/workflows/loadgen-image.yml"
 
 concurrency:
   group: loadgen-image-${{ github.ref }}

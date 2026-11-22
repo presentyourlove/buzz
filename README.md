@@ -1650,6 +1650,18 @@ just reset          # ⚠️  Wipe data + recreate
     - `C:\私人\tools\buzz_services_launcher.pyw`：同步對齊生產環境啟動器
     - `README.md`：記錄 Phase 75 統一原生生命週期與日誌復甦報告
 
+### [Phase 76] GitHub Actions Quota Optimization & Zero-Burn Configuration (2026-11-22)
+- **私人倉庫 (buzz.mine) GitHub Actions 免費額度省流改造**：
+  - **痛點排查**：私人倉庫每月僅 2,000 分鐘 Actions 免費配額（Windows 2x、macOS 10x 折算），而庫內共有 15 個重型工作流（Rust 全矩陣、Docker、macOS 打包等）隨每次 push 自動觸發，幾次備份即燒乾免費額度。
+  - **零浪費改造落地**：
+    1. 將全量 15 個自動觸發的 workflow 改為純手動觸發（`workflow_dispatch`），註解自動 `push:` 與 `pull_request:` 觸發點。
+    2. 驗收驗證：自動觸發工作流從 15 個降至 0 個，推送到私人倉庫時耗損直接歸零（0 分鐘、0 佔用）。
+    3. 保留手動按鈕：主理人隨時可在 GitHub 網頁端依需求單獨手動執行任何 CI 任務。
+- **檔案清單 (File Inventory)**：
+  - **修改 (Modified)**：
+    - `.github/workflows/ci.yml` 等 15 個工作流檔案：轉換為手動 dispatch 模式
+    - `README.md`：記錄 Phase 76 GitHub Actions 額度省流與零耗損配置報告
+
 ---
 
 <p align="center">

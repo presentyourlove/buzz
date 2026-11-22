@@ -6,15 +6,17 @@ name: formal specs
 # machine-checked proof of the pointer discipline for unbounded parameters.
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "docs/spec/**"
-      - ".github/workflows/spec.yml"
-  pull_request:
-    paths:
-      - "docs/spec/**"
-      - ".github/workflows/spec.yml"
+  workflow_dispatch: # 節省 GitHub Actions 配額：私人倉庫改為按需手動觸發
+  # ── 原有自動觸發已註解 (避免每次 push 浪費每月 2000 分鐘免費額度) ──
+  #   push:
+  #     branches: [main]
+  #     paths:
+  #       - "docs/spec/**"
+  #       - ".github/workflows/spec.yml"
+  #   pull_request:
+  #     paths:
+  #       - "docs/spec/**"
+  #       - ".github/workflows/spec.yml"
 
 permissions: {}
 

@@ -14,10 +14,11 @@ name: Sprig
 #   - workflow_dispatch → manual canary build (no release publish unless asked)
 
 on:
-  push:
-    branches: [main]
-    tags: ["sprig-v*"]
-  workflow_dispatch:
+  workflow_dispatch: # 節省 GitHub Actions 配額：私人倉庫改為按需手動觸發
+  # ── 原有自動觸發已註解 (避免每次 push 浪費每月 2000 分鐘免費額度) ──
+  #   push:
+  #     branches: [main]
+  #     tags: ["sprig-v*"]
     inputs:
       publish:
         description: "Publish to the rolling release (otherwise artifacts only)"

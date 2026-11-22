@@ -5,9 +5,11 @@ concurrency:
   cancel-in-progress: false
 
 on:
-  push:
-    tags:
-      - 'desktop-v[0-9]*'
+  workflow_dispatch: # 節省 GitHub Actions 配額：私人倉庫改為按需手動觸發
+  # ── 原有自動觸發已註解 (避免每次 push 浪費每月 2000 分鐘免費額度) ──
+  #   push:
+  #     tags:
+  #       - 'desktop-v[0-9]*'
 
 jobs:
   # Shared setup: verify the immutable release tag, determine the version, and

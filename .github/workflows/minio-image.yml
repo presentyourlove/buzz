@@ -3,20 +3,21 @@ name: MinIO image
 # A separate publisher, never a dependency of ordinary CI. Image changes get
 # a build/smoke test on PRs; only reviewed main commits can move :latest.
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/ci/minio/**'
-      - '.github/workflows/minio-image.yml'
-      - 'docker-compose.yml'
-      - 'docker-compose.ci.yml'
-  pull_request:
-    paths:
-      - '.github/ci/minio/**'
-      - '.github/workflows/minio-image.yml'
-      - 'docker-compose.yml'
-      - 'docker-compose.ci.yml'
-  workflow_dispatch:
+  workflow_dispatch: # 節省 GitHub Actions 配額：私人倉庫改為按需手動觸發
+  # ── 原有自動觸發已註解 (避免每次 push 浪費每月 2000 分鐘免費額度) ──
+  #   push:
+  #     branches: [main]
+  #     paths:
+  #       - '.github/ci/minio/**'
+  #       - '.github/workflows/minio-image.yml'
+  #       - 'docker-compose.yml'
+  #       - 'docker-compose.ci.yml'
+  #   pull_request:
+  #     paths:
+  #       - '.github/ci/minio/**'
+  #       - '.github/workflows/minio-image.yml'
+  #       - 'docker-compose.yml'
+  #       - 'docker-compose.ci.yml'
 
 concurrency:
   group: minio-image-${{ github.ref }}

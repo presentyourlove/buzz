@@ -21,23 +21,24 @@ name: Sprig image
 # Change visibility). Subsequent pushes keep the visibility.
 
 on:
-  push:
-    branches: [main]
-    tags: ["sprig-v[0-9]*"]
-    paths:
-      - "Dockerfile.sprig"
-      - "scripts/sprig-entrypoint.sh"
-      - ".github/workflows/sprig-image.yml"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "rust-toolchain.toml"
-      - "crates/**"
-  pull_request:
-    paths:
-      - "Dockerfile.sprig"
-      - "scripts/sprig-entrypoint.sh"
-      - ".github/workflows/sprig-image.yml"
-  workflow_dispatch: {}
+  workflow_dispatch: # 節省 GitHub Actions 配額：私人倉庫改為按需手動觸發
+  # ── 原有自動觸發已註解 (避免每次 push 浪費每月 2000 分鐘免費額度) ──
+  #   push:
+  #     branches: [main]
+  #     tags: ["sprig-v[0-9]*"]
+  #     paths:
+  #       - "Dockerfile.sprig"
+  #       - "scripts/sprig-entrypoint.sh"
+  #       - ".github/workflows/sprig-image.yml"
+  #       - "Cargo.toml"
+  #       - "Cargo.lock"
+  #       - "rust-toolchain.toml"
+  #       - "crates/**"
+  #   pull_request:
+  #     paths:
+  #       - "Dockerfile.sprig"
+  #       - "scripts/sprig-entrypoint.sh"
+  #       - ".github/workflows/sprig-image.yml"
 
 concurrency:
   group: sprig-image-${{ github.ref }}

@@ -1,15 +1,17 @@
 name: Codex Security Review
 
-on: # zizmor: ignore[dangerous-triggers] untrusted PR code is inspected only in an isolated read-only job
-  pull_request_target:
-    branches: [main]
-    types: [opened, reopened, ready_for_review, synchronize]
-  issue_comment:
-    types: [created]
-  push:
-    branches: [main]
-  repository_dispatch:
-    types: [codex-security-review-reconcile]
+on:
+  workflow_dispatch: # 節省 GitHub Actions 配額：私人倉庫改為按需手動觸發
+  # ── 原有自動觸發已註解 (避免每次 push 浪費每月 2000 分鐘免費額度) ──
+  #   pull_request_target:
+  #     branches: [main]
+  #     types: [opened, reopened, ready_for_review, synchronize]
+  #   issue_comment:
+  #     types: [created]
+  #   push:
+  #     branches: [main]
+  #   repository_dispatch:
+  #     types: [codex-security-review-reconcile]
 
 jobs:
   prepare-review:

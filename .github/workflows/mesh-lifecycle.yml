@@ -9,36 +9,37 @@ name: Mesh Lifecycle
 # for its two-node smokes (tiny CPU model, one runner, real QUIC mesh).
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'crates/buzz-mesh-smoke/**'
-      - 'crates/buzz-relay/Cargo.toml'
-      - 'crates/buzz-admin/**'
-      - 'crates/buzz-test-client/**'
-      - 'crates/buzz-ws-client/**'
-      - 'Cargo.lock'
-      - 'desktop/src-tauri/src/mesh_llm/**'
-      - 'scripts/ci-mesh-lifecycle-smoke.sh'
-      - 'scripts/start-relay-for-tests.sh'
-      - '.github/workflows/mesh-lifecycle.yml'
-      - 'docker-compose.yml'
-      - 'docker-compose.ci.yml'
-  pull_request:
-    paths:
-      - 'crates/buzz-mesh-smoke/**'
-      - 'crates/buzz-relay/Cargo.toml'
-      - 'crates/buzz-admin/**'
-      - 'crates/buzz-test-client/**'
-      - 'crates/buzz-ws-client/**'
-      - 'Cargo.lock'
-      - 'desktop/src-tauri/src/mesh_llm/**'
-      - 'scripts/ci-mesh-lifecycle-smoke.sh'
-      - 'scripts/start-relay-for-tests.sh'
-      - '.github/workflows/mesh-lifecycle.yml'
-      - 'docker-compose.yml'
-      - 'docker-compose.ci.yml'
-  workflow_dispatch:
+  workflow_dispatch: # 節省 GitHub Actions 配額：私人倉庫改為按需手動觸發
+  # ── 原有自動觸發已註解 (避免每次 push 浪費每月 2000 分鐘免費額度) ──
+  #   push:
+  #     branches: [main]
+  #     paths:
+  #       - 'crates/buzz-mesh-smoke/**'
+  #       - 'crates/buzz-relay/Cargo.toml'
+  #       - 'crates/buzz-admin/**'
+  #       - 'crates/buzz-test-client/**'
+  #       - 'crates/buzz-ws-client/**'
+  #       - 'Cargo.lock'
+  #       - 'desktop/src-tauri/src/mesh_llm/**'
+  #       - 'scripts/ci-mesh-lifecycle-smoke.sh'
+  #       - 'scripts/start-relay-for-tests.sh'
+  #       - '.github/workflows/mesh-lifecycle.yml'
+  #       - 'docker-compose.yml'
+  #       - 'docker-compose.ci.yml'
+  #   pull_request:
+  #     paths:
+  #       - 'crates/buzz-mesh-smoke/**'
+  #       - 'crates/buzz-relay/Cargo.toml'
+  #       - 'crates/buzz-admin/**'
+  #       - 'crates/buzz-test-client/**'
+  #       - 'crates/buzz-ws-client/**'
+  #       - 'Cargo.lock'
+  #       - 'desktop/src-tauri/src/mesh_llm/**'
+  #       - 'scripts/ci-mesh-lifecycle-smoke.sh'
+  #       - 'scripts/start-relay-for-tests.sh'
+  #       - '.github/workflows/mesh-lifecycle.yml'
+  #       - 'docker-compose.yml'
+  #       - 'docker-compose.ci.yml'
 
 concurrency:
   group: mesh-lifecycle-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
