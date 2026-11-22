@@ -1636,6 +1636,20 @@ just reset          # ⚠️  Wipe data + recreate
   - **修改 (Modified)**：
     - `README.md`：記錄 Phase 74 鏡像同步與會話重置審查報告
 
+### [Phase 75] Unify Buzz Native Agent Lifecycle & Eliminate Supervisor Duplication (2026-11-22)
+- **消滅雙開雙胞胎特工進程，根治 Buzz 原生日誌停滯**：
+  - **根本原因排查**：
+    發現外部 Python supervisor（`pollen_supervisor.py`, `sentry_supervisor.py`, `honey2_supervisor.py`）在背景獨立雙開了另一組 `buzz-acp.exe`，搶佔了 Nostr Relay 上的事件消費，而 Buzz Desktop 原生管轄的進程完全閒置，導致 Buzz 桌面端原生日誌面板「唔識旭」。
+  - **執行方案 A 原生化落地**：
+    1. 終止外部 Python supervisor 及雙開的孤兒進程樹。
+    2. 校準 `tools/buzz_services_launcher.pyw`（及 `C:\私人\tools\`），停用外部特工重複拉起，將生命週期 100% 歸還 Buzz Desktop (PID: 32300) 原生管轄。
+    3. 全域驗收：確認系統中僅保留 Buzz Desktop 親生之唯一特工進程池，原生日誌管道全面復甦，即時滾動恢復。
+- **檔案清單 (File Inventory)**：
+  - **修改 (Modified)**：
+    - `tools/buzz_services_launcher.pyw`：停用 supervisor 外部雙開邏輯，落實方案 A
+    - `C:\私人\tools\buzz_services_launcher.pyw`：同步對齊生產環境啟動器
+    - `README.md`：記錄 Phase 75 統一原生生命週期與日誌復甦報告
+
 ---
 
 <p align="center">
