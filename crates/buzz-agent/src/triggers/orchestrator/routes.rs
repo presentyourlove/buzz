@@ -34,6 +34,8 @@ pub fn create_router(app_state: Arc<AppState>) -> Router {
         // Realtime Agent & Task APIs (Dual-Track A + B)
         .route("/api/v1/agents", get(api::list_agents))
         .route("/api/v1/agents/{id}/status", patch(api::update_agent_status))
+        .route("/api/v1/agents/{id}/logs", get(api::get_agent_logs))
+        .route("/api/v1/agents/{id}/reset", post(api::reset_agent_session))
         .route("/api/v1/tasks", get(api::list_tasks))
         .route("/ws", get(api::ws_dashboard_handler))
         // State & middleware

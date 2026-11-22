@@ -124,8 +124,21 @@ async fn main() -> anyhow::Result<()> {
 
     // 建立並啟動 TriggerRuntime
     let mut trigger_runtime = TriggerRuntime::with_config(TriggerRuntimeConfig::default());
+
+    // 執行期真實掛載既有已啟用的定時喚醒觸發器
+    let existing_triggers = trigger_registry.get_all().await;
+    let mut mounted_count = 0;
+    for trigger in existing_triggers {
+        if trigger.enabled {
+            if let Ok(_) = trigger_runtime.register_trigger(trigger).await {
+                mounted_count += 1;
+            }
+        }
+    }
+    info!("執行期已成功掛載 {} 個定時喚醒觸發器至 TriggerRuntime", mounted_count);
+
     let _ = trigger_runtime.start().await;
-    info!("TriggerRuntime 已啟動");
+    info!("TriggerRuntime 已啟動 (已掛載定時喚醒排程)");
 
     // 將 Runtime 設定到 AppState
     app_state.set_trigger_runtime(trigger_runtime).await;

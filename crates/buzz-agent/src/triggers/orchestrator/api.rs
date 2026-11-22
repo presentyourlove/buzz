@@ -670,3 +670,131 @@ async fn handle_dashboard_socket(mut socket: WebSocket) {
     }
 }
 
+/// GET /api/v1/agents/{id}/logs - 讀取特工底層最新實體日誌 (Live Agent Logs)
+pub async fn get_agent_logs(
+    Path(agent_id): Path<String>,
+) -> impl IntoResponse {
+    let agent_id_lower = agent_id.to_lowercase();
+    let pubkey_prefix = match agent_id_lower.as_str() {
+        "fizz" => "5ef9a934",
+        "honey" => "76730abc",
+        "honey2" => "8be9ec04",
+        "pollen" => "6f38f58d",
+        "sentry" => "8b28b7c2",
+        "wax" => "60f596b6",
+        other => other,
+    };
+
+    let logs_dir = if let Ok(appdata) = std::env::var("APPDATA") {
+        std::path::PathBuf::from(appdata).join("xyz.block.buzz.app").join("agents").join("logs")
+    } else {
+        std::path::PathBuf::from("logs")
+    };
+
+    let mut lines = Vec::new();
+    let mut session_id = String::new();
+    let mut model_name = String::new();
+
+    if let Ok(mut entries) = tokio::fs::read_dir(&logs_dir).await {
+        let mut target_file: Option<std::path::PathBuf> = None;
+        while let Ok(Some(entry)) = entries.next_entry().await {
+            let fname = entry.file_name().to_string_lossy().to_string();
+            if fname.starts_with(pubkey_prefix) && fname.ends_with(".log") {
+                target_file = Some(entry.path());
+                break;
+            }
+        }
+
+        if let Some(path) = target_file {
+            if let Ok(content) = tokio::fs::read_to_string(&path).await {
+                let all_lines: Vec<&str> = content.lines().collect();
+                let start_idx = if all_lines.len() > 60 {
+                    all_lines.len() - 60
+                } else {
+                    0
+                };
+                for &line in &all_lines[start_idx..] {
+                    if line.contains("session_id=") {
+                        if let Some(pos) = line.find("session_id=") {
+                            let sub = &line[pos + 11..];
+                            let end_pos = sub.find([' ', '"', '}']).unwrap_or(sub.len());
+                            session_id = sub[..end_pos].trim_matches('"').to_string();
+                        }
+                    }
+                    if line.contains("model=\"") {
+                        if let Some(pos) = line.find("model=\"") {
+                            let sub = &line[pos + 7..];
+                            let end_pos = sub.find('"').unwrap_or(sub.len());
+                            model_name = sub[..end_pos].to_string();
+                        }
+                    }
+                    lines.push(line.to_string());
+                }
+            }
+        }
+    }
+
+    Json(serde_json::json!({
+        "success": true,
+        "data": {
+            "agentId": agent_id,
+            "sessionId": session_id,
+            "model": model_name,
+            "lines": lines
+        }
+    }))
+}
+
+/// POST /api/v1/agents/{id}/reset - 平滑重置特工 Session
+pub async fn reset_agent_session(
+    Path(agent_id): Path<String>,
+) -> impl IntoResponse {
+    let agent_id_lower = agent_id.to_lowercase();
+    let pubkey_prefix = match agent_id_lower.as_str() {
+        "fizz" => "5ef9a934",
+        "honey" => "76730abc",
+        "honey2" => "8be9ec04",
+        "pollen" => "6f38f58d",
+        "sentry" => "8b28b7c2",
+        "wax" => "60f596b6",
+        other => other,
+    };
+
+    let pids_dir = if let Ok(appdata) = std::env::var("APPDATA") {
+        std::path::PathBuf::from(appdata).join("xyz.block.buzz.app").join("agents").join("agent-pids")
+    } else {
+        std::path::PathBuf::from("agent-pids")
+    };
+
+    let mut terminated_pid: Option<u32> = None;
+
+    if let Ok(mut entries) = tokio::fs::read_dir(&pids_dir).await {
+        while let Ok(Some(entry)) = entries.next_entry().await {
+            let fname = entry.file_name().to_string_lossy().to_string();
+            if fname.starts_with(pubkey_prefix) && fname.ends_with(".json") {
+                if let Ok(content) = tokio::fs::read_to_string(entry.path()).await {
+                    if let Ok(val) = serde_json::from_str::<Value>(&content) {
+                        if let Some(pid) = val.get("pid").and_then(|p| p.as_u64()) {
+                            let pid_u32 = pid as u32;
+                            let _ = std::process::Command::new("taskkill")
+                                .args(["/F", "/PID", &pid_u32.to_string(), "/T"])
+                                .output();
+                            terminated_pid = Some(pid_u32);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Json(serde_json::json!({
+        "success": true,
+        "data": {
+            "agentId": agent_id,
+            "terminatedPid": terminated_pid,
+            "message": format!("特工 {} 的 Session 已平滑重置，守護進程將自動重啟健康 Session", agent_id)
+        }
+    }))
+}
+

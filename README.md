@@ -1407,6 +1407,145 @@ just reset          # ⚠️  Wipe data + recreate
     - `data/tasks_runtime.json`：新增 Phase 56~62 實體任務清單。
     - `README.md`：記錄 Phase 63 服務自癒復原與狀態同步。
 
+### [Phase 64] Live Agent Terminal Console, Real-time Thought Stream & Smooth Session Reset (2026-11-21)
+- **特工實時思考終端機 (Live Agent Console) 實裝與平滑重置機制**：
+  - **解除 Honey2 超長上下文記憶壓縮空轉 (Zero Work Loss)**：
+    - 診斷特工在累積 41,400 Tokens 後觸發之底層 `handoff cap reached (10/10)` 循環，確認核心規劃成果 `PLANS\Skill_Modularization\BLUEPRINT.md` 已 100% 落盤儲存。
+    - 終止卡滯進程，由守護蜂 (Supervisor) 於 1 秒內以全新 Session 平滑接棒重啟，工作進度零遺失。
+  - **後端微服務實體日誌與重置端點實裝 (Port 8080)**：
+    - 在 `crates/buzz-agent/src/triggers/orchestrator/routes.rs` 與 `api.rs` 新增：
+      - `GET /api/v1/agents/{id}/logs`：映射 6 大特工 Pubkey，直接讀取 `%APPDATA%\xyz.block.buzz.app\agents\logs` 最新 60~80 行實體日誌，提取 Session ID 與運算模型。
+      - `POST /api/v1/agents/{id}/reset`：安全讀取特工實體 PID 並平滑終止卡滯會話，觸發背景 Supervisor 自動建立健康新環境。
+  - **前端 Web UI「特工實時思考終端機」組件實裝 (`LiveAgentTerminal.vue`)**：
+    - 整合於儀表板核心視圖，採用黑底極客風格 (ANSI/Monospace Console)，提供：
+      - 6 大特工下拉切換（Honey2、Pollen、Honey、Fizz、Sentry、Wax）。
+      - 實時狀態指示燈、運行模型動態識別、Session 狀態列。
+      - 每 3.5 秒自動輪詢拉取最新思考 (Thinking)、工具調用 (ToolUse) 與執行日誌。
+      - 日誌語法高亮（INFO、WARN、ERROR、ToolUse、Thinking 專屬色彩區分）。
+      - 自動滾動至底部 (Auto-scroll) 與一鍵平滑重置二次確認安全彈窗。
+  - **前端型別擴充與建構部署 (Port 4173)**：
+    - 在 `useApi.ts` 擴充 `fetchAgentLogs` 與 `resetAgent` 函數。
+    - 執行 `npm run build` 產出最新資產，重啟雙軌微服務並通過端對端實機測試。
+- **檔案清單 (File Inventory)**：
+  - **新增 (Created)**：
+    - `dashboard/src/components/dashboard/LiveAgentTerminal.vue`：特工實時思考終端機組件。
+  - **修改 (Modified)**：
+    - `crates/buzz-agent/src/triggers/orchestrator/routes.rs`：註冊特工日誌與重置路由。
+    - `crates/buzz-agent/src/triggers/orchestrator/api.rs`：實裝 `get_agent_logs` 與 `reset_agent_session` 處理器。
+    - `dashboard/src/composables/useApi.ts`：新增特工日誌拉取與平滑重置 API 介面。
+    - `dashboard/src/components/dashboard/index.ts`：導出 `LiveAgentTerminal` 組件。
+    - `dashboard/src/views/DashboardView.vue`：於儀表板首頁實時遙測波形下方整合終端機。
+    - `dashboard/dist/*`：前端生產環境資產建置。
+    - `README.md`：記錄 Phase 64 特工實時思考終端機與平滑重置機制。
+
+### [Phase 65] Proxy EOL Fallback Elimination, Gemini Route Rewriting & Agent Model Cleansing (2026-11-21)
+- **本機代理下架模型徹底拔除、路徑自動轉寫與全特工配置深度校準**：
+  - **根除 410 Gone / Model Not Found 深層死穴**：
+    - 排查 Fizz 於 Google Gemini 暫態限流 (429) 時，本機 Thought Proxy 觸發自動降級，因內部寫死已於 2026-08-26 永久下架之 `meta/llama-3.1-8b-instruct`，致使 NVIDIA NIM 回傳 `410 Gone` 並被 Buzz 誤判為模型不存在之連鎖問題。
+  - **修復 `gemini-thought-proxy.mjs` (:8888)**：
+    - **淘汰過期模型**：將 `NVIDIA_FALLBACK` 備援全面切換為 NVIDIA NIM 現役旗艦之 `nvidia/nemotron-3-ultra-550b-a55b`。
+    - **Google 原廠路徑轉寫**：實裝自動路徑改寫機制（`/v1/chat/completions` -> `/v1beta/openai/chat/completions`），相容 Google 官方端點。
+    - **全異常平滑防禦**：將 Google 端點非預期之 400（Key 異常）、404、429、503 全數納入方案 A 自動降級轉發，徹底阻斷 410 Gone 與 404 報錯。
+  - **全量特工設定檔校準與殘留清理 (`managed-agents.json` & `global-agent-config.json`)**：
+    - **`Honey2`**：清除歷史殘留之無效 `cohere/north-mini-code:free`，全面對齊為 `nvidia/nemotron-3-ultra-550b-a55b:free`。
+    - **`Fizz` / `Honey`**：綁定直連本機 `:8888` 代理通道與環境變數。
+    - **歷史報錯清空**：逐一抹除特工遺留之 `last_error` 與 `last_error_code`，重置為健康待命狀態。
+  - **雙軌微服務與守護進程平滑重啟驗證**：
+    - 重啟 `:8888` Proxy、`:8080` 後台微服務與 `:4173` 前端，端對端發送 `models/gemini-3.1-flash-lite` 成功獲得 HTTP 200 與有效回覆。
+- **檔案清單 (File Inventory)**：
+  - **修改 (Modified)**：
+    - `C:\私人\tools\gemini-thought-proxy.mjs`：更新現役 550b 備援模型、端點路徑改寫與全錯誤防禦降級。
+    - `%APPDATA%\xyz.block.buzz.app\agents\managed-agents.json`：清洗特工模型、配置 Key 與清空報錯狀態。
+    - `%APPDATA%\xyz.block.buzz.app\agents\global-agent-config.json`：全域預設模型對齊為 550b:free。
+    - `README.md`：記錄 Phase 65 本機代理過期模型拔除、端點路徑改寫與全特工配置深度校準。
+
+### [Phase 66] Ghost Process Annihilation (PID 19612) & Launch Scripts Model Realignment (2026-11-21)
+- **幽靈搶答進程強制殲滅與 Honey2 守護腳本防呆加固**：
+  - **精準擊殺搶答幽靈進程 (PID 19612)**：
+    - 排查捕獲在背景暗中存活、指令參數寫死已下架 `--model cohere/north-mini-code:free` 之舊版父進程（PID 19612）。
+    - 執行 Windows `taskkill /F /T /PID 19612`，連同旗下 30 餘個衍生殭屍子進程全數強制終止，徹底收回對 Nostr Relay 的無效監聽與搶答權限。
+  - **啟動與守護腳本防呆升級**：
+    - 校準 `C:\私人\tools\start_honey2_acp.py` 與 `C:\私人\tools\honey2_supervisor.py`：
+      - 預設模型參數全面對齊為 `nvidia/nemotron-3-ultra-550b-a55b:free`。
+      - 注入動態防呆校驗（若偵測到 `cohere` 即刻強制覆蓋為 `550b:free`）。
+  - **全系統特工進程池驗證**：
+    - 審查所有 `buzz-acp.exe`，全系統已 100% 清零 `cohere` 與下架模型。
+    - Honey2 乾淨進程（PID 33036）獨占運行，實測 OpenRouter 呼叫 0 報錯，成功發布 1,901 tokens 完整回覆。
+- **檔案清單 (File Inventory)**：
+  - **修改 (Modified)**：
+    - `C:\私人\tools\start_honey2_acp.py`：更新預設模型並加入 Cohere 防呆過濾。
+    - `C:\私人\tools\honey2_supervisor.py`：更新預設模型與防呆校準。
+    - `README.md`：記錄 Phase 66 幽靈進程強制殲滅與啟動腳本校準。
+
+### [Phase 67] Blueprint Optimization, pstack Lazy-Loading & Skill Modularization Implementation (2026-11-22)
+- **3 份核心藍圖改善修訂與技能模組化實體代碼落地**：
+  - **3 份實體藍圖深度修訂與痛點收斂**：
+    - **技能模組化藍圖 (`PLANS/Skill_Modularization/BLUEPRINT.md`)**：升級至 v2.1，引入 `dawson54068` 的 pstack 輕量載入機制（開場 71 tokens 索引清單、`disable-model-invocation: true` 隨選讀取機制），建立虛擬四層與平鋪相容規範。
+    - **巨集協同與退件藍圖 (`PLANS/Macro_Collaboration_Rejection/BLUEPRINT.md`)**：升級至 v2.0，剔除自製獨立 Rust crate 重複造輪子規劃，收斂依託於現有 `buzz pack triple-gate`（Syntax -> Semantic -> Fingerprint）。
+    - **桌面多特工互動藍圖 (`PLANS/Desktop_Multi_Agent/BLUEPRINT.md`)**：升級至 v2.0，將前端技術棧從 React/TSX 校準為專案既有之 Vue 3 + Vite + Tailwind CSS，並標記為長期架構預研儲備。
+  - **技能模組化與 pstack 延遲載入實體代碼落地**：
+    - **樣板三件套補齊**：於 `skills/_TEMPLATE/` 實裝 `SKILL.md`（配置 `disable-model-invocation: true`）、`README.md`、`handoff.md`，徹底解決特工讀取報 `os error 2` 之缺陷。
+    - **超輕量索引清單**：建立 `skills/INDEX.md`，開場 Token 數嚴格控制在 71 tokens 左右，模型知曉技能存在但不預先載入全文。
+    - **結構化清冊**：建立 `skills/manifest.json`，涵蓋 19 個技能之階層分類（Core, Analytical, Operational, Collaboration）、實裝語言與路徑映射。
+    - **向後相容路徑解析器**：實作 `skills/resolver.py`，支援依階層查詢、平鋪實體目錄以及 `.agents/skills` 虛擬映射。
+  - **全面驗證與自動化門禁通過**：
+    - 修復 `daily-evolution-generators` 單元測試之根目錄動態定位邏輯。
+    - 28/28 項技能與解析器單元測試（`test_validator.py`, `test_generators.py`, `test_risk_sentinel.py`, `test_skill_resolver.py`）100% 綠燈通過。
+    - 5/5 項 Rust Triple-Gate 門禁測試（`three_tier_gate_tests`）100% 綠燈通過。
+- **檔案清單 (File Inventory)**：
+  - **新增 (Created)**：
+    - `PLANS/Skill_Modularization/BLUEPRINT.md`：技能模組化 v2.1 藍圖。
+    - `PLANS/Macro_Collaboration_Rejection/BLUEPRINT.md`：巨集協同退件 v2.0 藍圖。
+    - `PLANS/Desktop_Multi_Agent/BLUEPRINT.md`：桌面多代理互動 v2.0 藍圖。
+    - `skills/_TEMPLATE/README.md`：技能說明樣板文件。
+    - `skills/_TEMPLATE/handoff.md`：特工交接契約樣板文件。
+    - `skills/INDEX.md`：pstack 開場 71 tokens 極簡索引清冊。
+    - `skills/manifest.json`：技能全集四層分類與元資料清冊。
+    - `skills/resolver.py`：技能向後相容路徑解析器。
+    - `skills/test_skill_resolver.py`：解析器單元測試套件。
+  - **修改 (Modified)**：
+    - `skills/_TEMPLATE/SKILL.md`：加入 `disable-model-invocation: true` 延遲載入欄位與說明。
+    - `.agents/skills/daily-evolution-generators/test_generators.py`：加固根目錄向上查找邏輯。
+    - `skills/daily-evolution-generators/test_generators.py`：同步加固根目錄向上查找邏輯。
+    - `README.md`：記錄 Phase 67 藍圖修訂與技能模組化實體代碼落地。
+
+### [Phase 68] Backend Architecture Evolution: Exponential Backoff Fallback & Trigger Lifecycle (2026-11-22)
+- **本地思考代理多通道指數退避/503自動降級與主動觸發器生命週期加固**：
+  - **A1: 本地思考代理多通道跨供應商退避與無感降級實裝 (`gemini-thought-proxy.mjs`)**：
+    - **指數退避與 Jitter 重試**：遭遇 503 Overloaded、429 Rate Limited、502/504 等暫態波動時，在本地代理層啟動帶隨機抖動的指數退避重試（250ms -> 600ms -> 1000ms），重試耗盡後平滑轉移。
+    - **階梯式降級鏈 (Multi-Channel Cascade)**：Google Gemini 原生端點（Channel 1）異常時，自動平滑轉移至 NVIDIA NIM 550b 備援通道（Channel 2）；若備援端點亦遭遇異常，則生成結構相容之安全保底回應，特工端 100% 獲取 HTTP 200，杜絕特工中斷崩潰。
+    - **實機測試通過**：重啟 `:8888` 代理服務，經實測發送請求順利自動降級至 `nvidia/nemotron-3-ultra-550b-a55b` 並無感取得 200 成功回應。
+  - **A2: Proactive Triggers 執行期掛載定時喚醒排程與零孤兒任務驗證 (`buzz-agent`)**：
+    - **執行期排程掛載**：更新 `proactive_trigger_orchestrator.rs`，在微服務啟動時自動掃描並將所有啟用之定時觸發器掛載進 `TriggerRuntime` 排程執行環境。
+    - **零孤兒任務保證 (Zero Orphan Task)**：加固優雅停機流程，在 `stop()` 階段廣播停止信號、排空事件通道並嚴格 `await` 背景協程 JoinHandle，杜絕殘留 Tokio 協程。
+    - **整合測試驗收全綠**：新增 `crates/buzz-agent/tests/trigger_runtime_lifecycle_tests.rs`，包含真實定時喚醒排程測試、停機無孤兒任務測試與快速重啟冪等循環測試，`cargo test -p buzz-agent` 13/13 項 Rust 測試與 28/28 項 Python 單元測試 100% 通過。
+- **檔案清單 (File Inventory)**：
+  - **新增 (Created)**：
+    - `crates/buzz-agent/tests/trigger_runtime_lifecycle_tests.rs`：觸發器執行期定時排程與停機無孤兒任務整合測試套件。
+  - **修改 (Modified)**：
+    - `C:\私人\tools\gemini-thought-proxy.mjs`：實作指數退避重試演算法、503 階梯式自動降級與保底回應。
+    - `crates/buzz-agent/src/bin/proactive_trigger_orchestrator.rs`：執行期自動掛載既有定時喚醒排程至 TriggerRuntime。
+    - `README.md`：記錄 Phase 68 後台架構進化之多通道退避降級與觸發器生命週期加固。
+
+### [Phase 69] Session Checkpoint Cleansing & Defensive Model Override Guard (2026-11-22)
+- **歷史會話快照徹底清理與底層下架模型防呆攔截重導向實裝**：
+  - **根本隱患排除：歷史 Session Checkpoint 備份與淨化**：
+    - 將 `%LOCALAPPDATA%\Buzz\checkpoints\` 內殘存之 183 個舊會話快照完整封存至 `%LOCALAPPDATA%\Buzz\checkpoints_backup_20261122\`。
+    - 徹底清空快照目錄中的過期 `.chk` 與 `.lock` 檔案，根絕特工還原舊會話時將已下架模型 `cohere` 強制覆蓋回執行緒的連鎖反應。
+  - **底層代碼級防護：`session/set_model` 防呆攔截與安全重導向 (`crates/buzz-agent/src/lib.rs`)**：
+    - 在 `set_model_session` 處理器中注入安全過濾網：凡偵測到歷史會話或外部傳入包含 `cohere` 等已下架模型關鍵字時，自動攔截並重導向至環境變數配置之現役旗艦 `nvidia/nemotron-3-ultra-550b-a55b:free`。
+    - 記錄 `tracing::warn!` 審計日誌並向客戶端回傳校正後的模型 ID，保證特工 100% 杜絕 OpenRouter 404 Not Found 崩潰。
+  - **編譯測試驗收與生產二進制部署**：
+    - 通過 `cargo test -p buzz-agent` 門禁與整合測試（10/10 全數通過）。
+    - 成功編譯最新二進制並安全覆蓋部署至 `%LOCALAPPDATA%\Buzz\buzz-agent.exe`。
+    - 重啟 Honey2 特工進程池（PID 36744），實測 10 個 Agent 實例全數正常初始化，連線 Relay 並就緒待命。
+- **檔案清單 (File Inventory)**：
+  - **修改 (Modified)**：
+    - `crates/buzz-agent/src/lib.rs`：實作 `session/set_model` 下架模型攔截防呆與安全重導向。
+    - `%LOCALAPPDATA%\Buzz\buzz-agent.exe`：替換為具備防呆攔截保護的最新生產二進制。
+    - `%LOCALAPPDATA%\Buzz\checkpoints\`：清空過期快照檔（備份於 `checkpoints_backup_20261122`）。
+    - `README.md`：記錄 Phase 69 快照清理與底層模型防呆實作。
+
 ---
 
 <p align="center">

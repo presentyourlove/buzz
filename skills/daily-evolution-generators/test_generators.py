@@ -24,7 +24,13 @@ class TestDailyEvolutionGenerators(unittest.TestCase):
     """測試 4 大每日任務卡片生成器"""
 
     def setUp(self):
-        self.repo_dir = str(Path(__file__).resolve().parents[2])
+        p = Path(__file__).resolve()
+        repo = None
+        for parent in p.parents:
+            if (parent / "crates").exists():
+                repo = parent
+                break
+        self.repo_dir = str(repo) if repo else str(Path(__file__).resolve().parents[2])
 
     def test_health_card_generator(self):
         """測試健康卡片生成器"""

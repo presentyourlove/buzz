@@ -11,6 +11,7 @@ import {
   TaskProgressBar,
   ActivityFeed,
   LiveTelemetryChart,
+  LiveAgentTerminal,
 } from '@/components'
 import { Users, CheckCircle, TrendingUp, Activity, Zap } from 'lucide-vue-next'
 
@@ -154,6 +155,9 @@ onMounted(() => {
 
     <!-- 即時動能與心跳波形監控組件 (Live Telemetry Chart) -->
     <LiveTelemetryChart />
+
+    <!-- 特工實時思考終端機 (Live Agent Terminal Console) -->
+    <LiveAgentTerminal />
 
     <!-- Stats Cards Row -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

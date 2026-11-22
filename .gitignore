@@ -87,4 +87,9 @@ buzz-target/
 # Local temporary test and build artifacts
 test_output.txt
 .agents/skills/**/target/
+**/target/
 .buzz/
+
+# Local tools protection (keep only repo files)
+/tools/*
+!/tools/mister_download_tool.py

@@ -3,6 +3,7 @@ name: example-skill-name
 description: "簡明扼要說明此技能之職責、預期產出與適用情境（繁體中文）"
 argument-hint: "[<required_param>] [--option <value>]"
 user-invocable: true
+disable-model-invocation: true  # pstack 核心：禁止未呼叫前載入模型清冊，需要時依路徑動態讀取 (延遲載入)
 allowed-tools:
   - read_file
   - write_file
@@ -12,7 +13,7 @@ allowed-tools:
 model: "nvidia/nemotron-3-ultra-550b-a55b"
 author: "Honey2"
 version: "1.0.0"
-tags: [template, standard, ect-aligned]
+tags: [template, standard, pstack-aligned]
 ---
 
 # 技能名稱 (Skill Name)
@@ -20,17 +21,18 @@ tags: [template, standard, ect-aligned]
 > **技能標識**：`example-skill-name`  
 > **維護特工**：[[Honey2]] (企劃) / [[Pollen]] (實作) / [[Sentry]] (審核)  
 > **版本**：v1.0.0  
+> **延遲載入**：已啟用 (`disable-model-invocation: true`)
 
 ---
 
 ## 🎯 一、 啟動時機 (When to Activate)
 
 明確列出本技能應被觸發的具體條件與業務情境：
-- [ ] 用戶提出特定領域請求（如「分析某資產走勢」或「執行壓力測試」）
-- [ ] 上游特工指派子任務時
-- [ ] 系統生命週期事件觸發時
+- [ ] 用戶明確調用特定指令（如 `/example-skill-name`）
+- [ ] 流程腳本或主調度特工動態指示讀取 `skills/<tier>/<skill-name>/SKILL.md`
+- [ ] 上游特工依據 `skills/manifest.json` 按需加載
 
-> ⚠️ **非適用情境 (Out of Scope)**：何種情況下**嚴禁**使用此技能（避免特工濫用）。
+> ⚠️ **非適用情境 (Out of Scope)**：未經觸發條件直接載入本文件內容（避免浪費開場 Token）。
 
 ---
 
@@ -84,4 +86,3 @@ tags: [template, standard, ect-aligned]
 - [ ] **3. 格式遵循繁體中文**：所有產出文件均使用繁體中文 (Traditional Chinese)。
 - [ ] **4. 雙向門禁無違規**：未被 `PreToolUse` 或 `PostToolUse` 攔截警告。
 - [ ] **5. 記憶歸檔就緒**：已備妥關鍵決策與摘要，供 Wax 同步至 Obsidian 第二大腦。
-

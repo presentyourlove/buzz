@@ -1,0 +1,159 @@
+{
+  "version": "2.1.0",
+  "pstack_mode": true,
+  "default_lazy_loading": true,
+  "skills": [
+    {
+      "name": "comm-quality-guard",
+      "tier": "core",
+      "language": "python",
+      "description": "角括號/特殊標點清理，防食字",
+      "lazy_loading": false,
+      "path": "skills/comm-quality-guard"
+    },
+    {
+      "name": "env-guardian",
+      "tier": "core",
+      "language": "rust",
+      "description": "環境變數與依賴健檢，預防執行期錯誤",
+      "lazy_loading": true,
+      "path": "skills/env-guardian"
+    },
+    {
+      "name": "qa-guard",
+      "tier": "core",
+      "language": "rust",
+      "description": "cargo check、編碼與語法預檢",
+      "lazy_loading": true,
+      "path": "skills/qa-guard"
+    },
+    {
+      "name": "system-health-guardian",
+      "tier": "core",
+      "language": "rust",
+      "description": "系統級健康監控與自我修復",
+      "lazy_loading": true,
+      "path": "skills/system-health-guardian"
+    },
+    {
+      "name": "alpha-research",
+      "tier": "analytical",
+      "language": "python",
+      "description": "Alpha 信號挖掘與研究報告生成",
+      "lazy_loading": true,
+      "path": "skills/alpha-research"
+    },
+    {
+      "name": "quant-methods",
+      "tier": "analytical",
+      "language": "python",
+      "description": "量化建模通用方法論封裝",
+      "lazy_loading": true,
+      "path": "skills/quant-methods"
+    },
+    {
+      "name": "trend-following",
+      "tier": "analytical",
+      "language": "python",
+      "description": "趨勢跟蹤策略引擎",
+      "lazy_loading": true,
+      "path": "skills/trend-following"
+    },
+    {
+      "name": "var-models",
+      "tier": "analytical",
+      "language": "python",
+      "description": "VaR/CVaR 風險模型計算",
+      "lazy_loading": true,
+      "path": "skills/var-models"
+    },
+    {
+      "name": "quant-portfolio-risk-sentinel",
+      "tier": "analytical",
+      "language": "python",
+      "description": "組合風險哨兵，4態熔斷狀態機",
+      "lazy_loading": false,
+      "path": "skills/quant-portfolio-risk-sentinel"
+    },
+    {
+      "name": "browser-automation",
+      "tier": "operational",
+      "language": "shell",
+      "description": "桌面截圖與瀏覽器自動化輔助",
+      "lazy_loading": true,
+      "path": "skills/browser-automation"
+    },
+    {
+      "name": "daily-digest",
+      "tier": "operational",
+      "language": "rust",
+      "description": "每日對話摘要與決策複盤",
+      "lazy_loading": true,
+      "path": "skills/daily-digest"
+    },
+    {
+      "name": "daily-evolution-generators",
+      "tier": "operational",
+      "language": "rust",
+      "description": "4大進化任務卡生成器",
+      "lazy_loading": true,
+      "path": "skills/daily-evolution-generators"
+    },
+    {
+      "name": "obsidian-digest-sync",
+      "tier": "operational",
+      "language": "rust",
+      "description": "Obsidian Vault 雙向同步",
+      "lazy_loading": true,
+      "path": "skills/obsidian-digest-sync"
+    },
+    {
+      "name": "agent-skill",
+      "tier": "operational",
+      "language": "python",
+      "description": "通用特工技能基礎設施",
+      "lazy_loading": false,
+      "path": "skills/agent-skill"
+    },
+    {
+      "name": "code_defined_narrative",
+      "tier": "operational",
+      "language": "python",
+      "description": "代碼定義敘事生成",
+      "lazy_loading": true,
+      "path": "skills/code_defined_narrative"
+    },
+    {
+      "name": "sprout-cli",
+      "tier": "operational",
+      "language": "rust",
+      "description": "CLI 擴充技能工具",
+      "lazy_loading": true,
+      "path": "skills/sprout-cli"
+    },
+    {
+      "name": "collab-protocol",
+      "tier": "collaboration",
+      "language": "yaml/python",
+      "description": "7步公文閉環狀態機，Minimal/Standard雙模",
+      "lazy_loading": false,
+      "path": "skills/collab-protocol"
+    },
+    {
+      "name": "antigravity",
+      "tier": "collaboration",
+      "language": "rust",
+      "description": "後台編譯落地與CI驗證橋接器",
+      "lazy_loading": false,
+      "path": "skills/antigravity"
+    },
+    {
+      "name": "strategies",
+      "tier": "collaboration",
+      "language": "python",
+      "description": "策略協同調度框架",
+      "lazy_loading": true,
+      "path": "skills/strategies"
+    }
+  ]
+}

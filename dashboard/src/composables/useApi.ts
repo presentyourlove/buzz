@@ -84,6 +84,35 @@ async function updateAgentStatus(id: string, status: AgentStatus): Promise<Agent
   return null
 }
 
+export interface AgentLogsResponse {
+  agentId: string
+  pubkey: string
+  logFile: string
+  sessionId?: string
+  model?: string
+  lineCount: number
+  lines: string[]
+}
+
+export interface ResetAgentResponse {
+  agentId: string
+  pubkey: string
+  stoppedPid?: number
+  message: string
+}
+
+async function fetchAgentLogs(id: string, lines = 60): Promise<AgentLogsResponse | null> {
+  const response = await request<AgentLogsResponse>(`/agents/${id}/logs?lines=${lines}`)
+  return response.success && response.data ? response.data : null
+}
+
+async function resetAgent(id: string): Promise<ResetAgentResponse | null> {
+  const response = await request<ResetAgentResponse>(`/agents/${id}/reset`, {
+    method: 'POST',
+  })
+  return response.success && response.data ? response.data : null
+}
+
 // 任務相關 API
 async function fetchTasks(params?: { status?: TaskStatus; agentId?: string; limit?: number }): Promise<Task[]> {
   const query = new URLSearchParams()
@@ -188,6 +217,8 @@ export function useApi() {
     fetchAgents,
     fetchAgentById,
     updateAgentStatus,
+    fetchAgentLogs,
+    resetAgent,
 
     // 任務
     fetchTasks,

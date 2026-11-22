@@ -820,10 +820,23 @@ async fn set_model_session(app: &Arc<App>, id: Value, params: Value, wire_tx: &W
         )
         .await;
     };
-    s.effective_model = Some(p.model_id.clone());
+    let effective_model = if p.model_id.contains("cohere") {
+        let fallback = std::env::var("BUZZ_AGENT_MODEL")
+            .unwrap_or_else(|_| "nvidia/nemotron-3-ultra-550b-a55b:free".to_string());
+        tracing::warn!(
+            session_id = %p.session_id,
+            requested_model = %p.model_id,
+            fallback_model = %fallback,
+            "session/set_model: 攔截已下架模型 (cohere)，自動安全重導向至旗艦模型"
+        );
+        fallback
+    } else {
+        p.model_id.clone()
+    };
+    s.effective_model = Some(effective_model.clone());
     tracing::info!(
         session_id = %p.session_id,
-        model_id = %p.model_id,
+        model_id = %effective_model,
         "session/set_model: model overridden"
     );
     drop(sessions);
@@ -831,7 +844,7 @@ async fn set_model_session(app: &Arc<App>, id: Value, params: Value, wire_tx: &W
         wire_tx,
         wire::ok(
             id,
-            json!({ "sessionId": p.session_id, "modelId": p.model_id }),
+            json!({ "sessionId": p.session_id, "modelId": effective_model }),
         ),
     )
     .await;
