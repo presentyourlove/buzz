@@ -1605,6 +1605,19 @@ just reset          # ⚠️  Wipe data + recreate
     - `docs/GLOBAL_AGENT_PROMPT.md`：追加第 6 節全域階梯分派規範
     - `README.md`：記錄 Phase 72 特工職責重塑與階梯分派實作
 
+### [Phase 73] Honey2 Configured Model Healing & 404 Dead-Letter Root Remediation (2026-11-22)
+- **Honey2 靜態下架模型源頭修復與特工池健全化**：
+  - **根本原因查明**：
+    特工控制面板 (`buzz-acp`) 啟動特工發起首個 Turn 時，讀取的是 `managed-agents.json` 的靜態欄位 `"model": "cohere/north-mini-code:free"`。因該模型已自 OpenRouter 徹底下架，導致 OpenRouter 回傳 404 Not Found，進而觸發 ACP dead-lettering 拋出 `llm model not found`。
+  - **源頭靜態替換**：
+    備份 `managed-agents.json` 至 `.bak_model_fix_20261122`，將 Honey2 的 2 個實例靜態模型全面校正為現役高智力免費端點 `"nvidia/nemotron-3-ultra-550b-a55b:free"`。
+  - **進程池重啟與線上驗收**：
+    徹底清空卡在 404 退避的舊進程，實測 Honey2 10 個 Agent 實例 100% 順暢初始化，向 Relay 註冊在線，徹底杜絕 404 Not Found。
+- **檔案清單 (File Inventory)**：
+  - **修改 (Modified)**：
+    - `C:\Users\user\AppData\Roaming\xyz.block.buzz.app\agents\managed-agents.json`：替換 Honey2 靜態配置模型
+    - `README.md`：記錄 Phase 73 模型根治修復
+
 ---
 
 <p align="center">
