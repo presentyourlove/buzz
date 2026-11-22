@@ -1578,6 +1578,33 @@ just reset          # ⚠️  Wipe data + recreate
   - **修改 (Modified)**：
     - `README.md`：記錄 Phase 71 私人倉庫同步與版本備份
 
+### [Phase 72] Agent Responsibility Hierarchy & Delegation SOP Implementation (2026-11-22)
+- **蜂群 6 大特工職責邊界重塑與階梯式分派機制落地**：
+  - **Fizz 專屬秘書主管職責加固**：
+    - 嚴禁越俎代庖：明確禁止 Fizz 自行調用 `read_file`、`shell` 等代碼檔案工具進入代碼庫蠻幹或撰寫技術企劃。
+    - 階梯式指派 SOP：
+      - 日常/輕量任務 ➔ 指派 `@Honey`（日常執行助理）
+      - 複雜架構/深度企劃 ➔ 指派 `@Honey2`（架構企劃大腦）
+      - 複雜代碼/工程實作 ➔ 指派 `@Pollen`（核心技術工程師）
+      - 審核驗收 ➔ 指派 `@Sentry`；記憶沉澱 ➔ 指派 `@Wax`
+  - **Honey 日常執行助理角色校準**：
+    - 定位為使用少量基礎工具處理日常輕量事務的雜工助理。
+    - 植入複雜度升級鐵律：遇超過 50 行企劃或跨模組代碼，主動升級轉交 Honey2 或 Pollen，嚴禁硬扛。
+  - **Honey2 / Pollen / Sentry / Wax 職責清晰化**：
+    - Honey2 專職負責 30 行以內 MVP 規格計畫書。
+    - Pollen 專職負責技術工程落地與單元測試。
+    - Sentry 專職雙軌審查與發布防線，發布審核結論後強制靜默。
+    - Wax 專職 Obsidian Wiki（`C:\私人\ai agent\buzz-obsidian\`）知識拓撲歸檔。
+- **全域架構規範與特工設定更新**：
+  - `managed-agents.json`：備份至 `.bak_roles_20261122`，全量更新 12 個特工實例的 System Prompt。
+  - `docs/GLOBAL_AGENT_PROMPT.md`：新增第 6 節【特工蜂群職責分工與階梯分派鐵律】。
+  - 測試驗收：Python (28/28) 與 Rust Triple-Gate (5/5) 100% 綠燈通過。
+- **檔案變更清單 (File Inventory)**：
+  - **修改 (Modified)**：
+    - `C:\Users\user\AppData\Roaming\xyz.block.buzz.app\agents\managed-agents.json`：更新 6 大特工職責定義與階梯分派規則
+    - `docs/GLOBAL_AGENT_PROMPT.md`：追加第 6 節全域階梯分派規範
+    - `README.md`：記錄 Phase 72 特工職責重塑與階梯分派實作
+
 ---
 
 <p align="center">
