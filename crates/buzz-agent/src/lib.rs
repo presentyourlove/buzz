@@ -36,6 +36,7 @@ pub mod harness;
 pub mod anymodelbot;
 pub mod agentic_rag;
 pub mod tstack;
+pub mod models;
 mod llm;
 mod mcp;
 pub mod model_capabilities;

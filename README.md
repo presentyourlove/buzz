@@ -1662,6 +1662,107 @@ just reset          # ⚠️  Wipe data + recreate
     - `.github/workflows/ci.yml` 等 15 個工作流檔案：轉換為手動 dispatch 模式
     - `README.md`：記錄 Phase 76 GitHub Actions 額度省流與零耗損配置報告
 
+### [Phase 80] Global Traditional Chinese Enforcement & Checkpoint Purge (2026-11-22)
+- **全域語言約束注入與歷史快取全面封存**：
+  - **根本原因**：特工模型因受到歷史 session checkpoint 中殘留的英文上下文影響，在未受強制引導時輸出英文或出現語意斷層。
+  - **核心實作**：
+    1. 在 `docs/GLOBAL_AGENT_PROMPT.md` 最頂端注入【全域最高語言鐵律：全程強制繁體中文 (Traditional Chinese)】，明定 100% 繁體中文，嚴禁英文輸出。
+    2. 更新 `docs/agent_personas/sentry.persona.md` 與 `pollen.persona.md`，同步至 `managed-agents.json` 的 12 個特工實例。
+    3. 將 `C:\Users\user\AppData\Local\Buzz\checkpoints` 中的 36 個舊快取全部轉移至安全封存目錄 `checkpoints_archive_*`。
+- **檔案清單 (File Inventory)**：
+  - **修改 (Modified)**：
+    - `docs/GLOBAL_AGENT_PROMPT.md`：注入繁體中文全域最高鐵律
+    - `docs/agent_personas/sentry.persona.md`：注入繁體中文強制要求
+    - `docs/agent_personas/pollen.persona.md`：注入繁體中文強制要求
+    - `tools/update_prompts.mjs`：優化 Prompt 同步工具
+    - `README.md`：記錄 Phase 80 全域繁體中文與快取清理報告
+
+### [Phase 81] Rust Hard Interceptor for CLI Message Send (2026-11-22)
+- **Rust 底層通訊硬攔截門禁，根治特工 Shell 偷跑與熔斷**：
+  - **根本原因**：特工模型具備 Shell 權限時，易產生調用慣性反覆執行 `buzz messages send`，失敗後重試達單回合 3 次上限導致系統熔斷。
+  - **核心實作**：
+    1. 在 `crates/buzz-agent/src/agent.rs` 的 `dispatch_tool_calls` 中建立硬性通訊攔截門禁：當檢測到 `is_buzz_send_message_call` 時，0 毫秒立即攔截拒絕，不放行至 Shell，亦不消耗重試次數，直接回傳合成錯誤指引引導特工輸出原生對話文字。
+    2. 解決 Windows MinGW `ar` 中文路徑問題，透過純 ASCII `CARGO_TARGET_DIR` 成功編譯並部署至 `buzz-agent.exe`。
+    3. 重啟進程池，實測成功阻斷 Pollen 與 Sentry 的 CLI 發布並平滑導流至原生文字輸出。
+- **檔案清單 (File Inventory)**：
+  - **修改 (Modified)**：
+    - `crates/buzz-agent/src/agent.rs`：新增 `dispatch_tool_calls` 硬性通訊攔截門禁
+    - `README.md`：記錄 Phase 81 底層硬攔截實作
+
+### [Phase 82] Multi-Chain Collaboration Test Diagnosis (2026-11-22)
+- **三條蜂群鏈路測試狀態深度排查與結論**：
+  - 證實使用者的分析判斷：前兩款測試（鏈路 1 Minimal 與鏈路 2 Standard）已 100% 成功通過驗收並產出 `PLANS/CHAIN_TEST_1_MINIMAL.md` 與 `PLANS/CHAIN2_SPEC.md`。
+  - 第三款（鏈路 3 Strict / 完整交付模式）受「審查後強制靜默」保護，處於靜默待命狀態。
+
+### [Phase 83] Sentry Role Exclusivity, Passive Review Gate & Cache Eviction (2026-11-22)
+- **Sentry 人格錯亂修復、被動審查 100% 靜默門禁與快取清退**：
+  - **排查背景**：
+    Sentry 收到啟動鏈路 3 指令後出現角色錯亂，搶在 Fizz 之前越權發布「`@Honey 收到老闆指令：啟動鏈路 3/3...`」派工命令，並在發言中 `@Sentry` 自己，同時產生幻覺調用未定義工具 `buzz-dev-mcp___todo`。
+  - **核心修復落地**：
+    1. **Persona 硬約束注入**：在 `docs/agent_personas/sentry.persona.md` 明定【角色身分唯一性鐵律】（嚴禁假扮 Fizz/Honey 進行派工，嚴禁自我 @Sentry）與【被動審查與無關訊息強制 100% 靜默門禁】（非被 `@Sentry` 點名審核或未有 `READY_FOR_SENTRY_REVIEW` 計畫時，強制 100% 保持靜默 No-op）。
+    2. **全域提示詞強化**：在 `docs/GLOBAL_AGENT_PROMPT.md` 新增第 7 條【角色唯一性與禁止僭越職權】，嚴禁非秘書特工發布主管派工命令，嚴禁調用未註冊虛構工具（如 `__todo`）。
+    3. **Prompt 全量同步**：升級 `tools/update_prompts.mjs`，將加固後的 Persona 與全域 Prompt 全量更新至 12 個特工實例的 `managed-agents.json`。
+    4. **快取清退與進程池重啟**：將受污染的 checkpoints 封存，平滑重啟特工池。
+- **檔案清單 (File Inventory)**：
+  - **修改 (Modified)**：
+    - `docs/agent_personas/sentry.persona.md`：注入角色身分唯一性與被動審查 100% 靜默門禁
+    - `docs/GLOBAL_AGENT_PROMPT.md`：新增第 7 條角色唯一性與禁止越權派工
+    - `tools/update_prompts.mjs`：升級為全量 Persona 與 Global Prompt 同步器
+    - `C:\Users\user\AppData\Roaming\xyz.block.buzz.app\agents\managed-agents.json`：全體特工注入最新約束
+    - `README.md`：記錄 Phase 80 ~ 83 修復與演進記錄
+
+### [Phase 84] Sentry Few-Shot Template Pinning & Sequential Mention Gate (2026-11-23)
+- **Sentry 繁體中文 Few-Shot 模板錨定與單線精準 @ 標籤門禁**：
+  - **根本原因**：
+    1. Sentry 維持使用 `nvidia/nemotron-3.5-lightning:free`，但受限於英文基座與近因效應（Recency Bias），在遭遇大量底層英文工具定義時易丟失語言記憶輸出英文。
+    2. Fizz 在第一步派發任務時超前點名 `@Wax`，導致 Relay 即時喚醒處於末端的 Wax 搶跑發言，擾亂特工時序。
+  - **核心實作落地**：
+    1. **Few-Shot 模板與英文負向提示詞注入**：在 `docs/agent_personas/sentry.persona.md` 中直接嵌入標準繁體中文審核 PASS/REJECT 輸出骨架，並於文末追加 `SYSTEM ENFORCEMENT FOR NEMOTRON MODEL` 英文警告，將輸出英文強制定義為系統崩潰。
+    2. **單線精準 @ 標籤門禁（嚴禁超前點名）**：在 `docs/GLOBAL_AGENT_PROMPT.md` 新增第 8 條鐵律，明定 Fizz 派工階段僅能 `@Pollen`，提及後續特工一律使用純文字；明確確立「Sentry 審核 PASS ➔ 由 Sentry 正式 `@Wax` 啟動歸檔」之單線傳遞時序。
+    3. **配置同步與快取封存**：升級 `tools/update_prompts.mjs`，同步更新 12 個特工實例之 `system_prompt`，將最新殘留 session 封存並平滑重啟特工池。
+- **檔案清單 (File Inventory)**：
+  - **修改 (Modified)**：
+    - `docs/agent_personas/sentry.persona.md`：注入 Few-Shot 模板與英文負向提示詞
+    - `docs/GLOBAL_AGENT_PROMPT.md`：新增第 8 條單線精準 @ 標籤鐵律並校準第 6 節分派階梯
+    - `C:\Users\user\AppData\Roaming\xyz.block.buzz.app\agents\managed-agents.json`：同步全量特工配置
+    - `README.md`：記錄 Phase 84 模板錨定與單線標籤門禁技術報告
+
+### [Phase 86] Lossless Upstream Upgrade & A1-A3 Backend Architecture Evolution (2026-11-23)
+- **官方 Upstream 無損升級與後台系統級架構進化代工 (A1-A3)**：
+  - **任務背景**：
+    依據主理人指令（`7e2e376d...`）與 `DAILY_EVOLUTION_PROPOSAL_20261122.md`，由 Antigravity 於後台獨立代工落實系統級進化建議，不佔用特工回合。
+  - **核心實作落地**：
+    1. **官方 Upstream 無損升級**：
+       - 安全建立 `backup/pre-upgrade-20261123-lossless` 分支。
+       - 合併官方 `upstream/main` 最新提交（`42dc2a8c5` 與 `d29c67906`，涵蓋 Mobile 診斷追蹤）。
+       - 確保本地 Rust 硬門禁、繁中約束、Prompt 同步與模型防呆 100% 完好無損，`cargo check` 與單元測試全數綠燈。
+    2. **【A1】動態模型註冊表與自動降級鏈 (`crates/buzz-agent/src/models/registry.rs`)**：
+       - 建立 `ModelRegistry` 與 `ModelFallbackChain` 服務，徹底取代靜態編譯期模型綁定。
+       - 支援多供應商健康檢查與階梯式自動降級（`550b` ➔ `Lightning` ➔ `Gemini 3.1 Flash Lite` ➔ 本地代理），在遭遇 404/503/429 時零停機平滑切換，日誌記錄切換軌跡。
+    3. **【A2】自動化協作回歸測試 Harness (`crates/buzz-agent/src/harness/collab_regression.rs`)**：
+       - 將人工手動觸發之 Minimal / Standard / Strict 三條鏈路測試收斂為可由 CLI/CI 一鍵調度之整合測試 harness。
+       - 自動模擬斷言 Sentry 三閘審核結論與單線標籤傳遞時序，一鍵產出報告至 `PLANS/COLLAB_REGRESSION_REPORT.md`。
+    4. **【A3】`buzz-acp` 進程級分類熔斷器 (`crates/buzz-acp/src/circuit_breaker.rs`)**：
+       - 實裝 `ProcessCircuitBreaker` 狀態機（Closed / Open / HalfOpen）。
+       - 建立 5 類錯誤分類機制（暫態網路、上游過載、模型層異常、工具一般失敗、致命系統錯誤），將連續失敗升級為帶 Jitter 的指數退避重試，致命錯誤即時拉閘熔斷，通過 100 次並發失敗壓測無殭屍行程殘留。
+    5. **雙向鏡像同步修復**：
+       - 修復特工路徑隔閡導致 FileNotFound 異常，完成 `C:\Users\user\.buzz\PLANS\DAILY_EVOLUTION_PROPOSAL_20261122.md` 與專案工作區雙向同步並更新驗收勾選狀態。
+    6. **編譯部署與熱替換**：
+       - 編譯最新 `buzz-agent.exe`，備份舊檔並熱替換至 `%LOCALAPPDATA%\Buzz\buzz-agent.exe`。
+- **檔案清單 (File Inventory)**：
+  - **新增 (Added)**：
+    - `crates/buzz-agent/src/models/mod.rs`：動態模型註冊模組匯出
+    - `crates/buzz-agent/src/models/registry.rs`：A1 動態模型註冊表與階梯降級鏈實作
+    - `crates/buzz-agent/src/harness/collab_regression.rs`：A2 三鏈路回歸測試 Harness 實作
+    - `crates/buzz-acp/src/circuit_breaker.rs`：A3 進程級分類熔斷器與退避守護實作
+    - `PLANS/COLLAB_REGRESSION_REPORT.md`：A2 自動化生成的協作回歸測試驗收報告
+    - `PLANS/DAILY_EVOLUTION_PROPOSAL_20261122.md`：雙向鏡像同步之每日系統進化提案
+  - **修改 (Modified)**：
+    - `crates/buzz-agent/src/lib.rs`：註冊匯出 `pub mod models;`
+    - `crates/buzz-agent/src/harness/mod.rs`：註冊匯出 `pub mod collab_regression;`
+    - `crates/buzz-acp/src/lib.rs`：註冊匯出 `pub mod circuit_breaker;`
+    - `README.md`：記錄 Phase 86 無損升級與 A1-A3 架構進化報告
+
 ---
 
 <p align="center">

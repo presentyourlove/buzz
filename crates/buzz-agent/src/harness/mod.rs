@@ -110,4 +110,5 @@ impl HarnessRegistry {
 }
 
 pub mod native;
+pub mod collab_regression;
 

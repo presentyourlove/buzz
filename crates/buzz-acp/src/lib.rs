@@ -25,8 +25,10 @@ mod scope;
 mod setup_mode;
 mod usage;
 pub mod rbac;
+pub mod circuit_breaker;
 
 pub use rbac::{Action, AgentRole, RbacPolicy, RbacViolation};
+pub use circuit_breaker::{CircuitBreakerConfig, CircuitState, ErrorClassification, ProcessCircuitBreaker};
 pub use usage::TurnUsage;
 
 use std::collections::{HashMap, HashSet, VecDeque};
