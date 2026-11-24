@@ -18,7 +18,7 @@ echo "=================================================================="
 # 1. 設定 ZRAM 記憶體壓縮 + 4GB Swap（1GB RAM 必備防 OOM 護城河）
 echo "[1/6] 正在配置 ZRAM 與 4GB Swap 虛擬記憶體..."
 sudo apt-get update -y
-sudo apt-get install -y curl git jq sqlite3 python3 python3-pip python3-venv zram-config ripgrep unzip || true
+sudo apt-get install -y curl git jq sqlite3 python3 python-is-python3 python3-pip python3-venv zram-config ripgrep unzip || true
 
 if [ ! -f /swapfile ]; then
     sudo fallocate -l 4G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=4096
@@ -38,10 +38,10 @@ if ! grep -q "vm.swappiness=100" /etc/sysctl.conf; then
     echo "vm.vfs_cache_pressure=50" | sudo tee -a /etc/sysctl.conf >/dev/null
 fi
 
-# 2. 安裝 Node.js 20 LTS 與 Python 相依套件
-echo "[2/6] 正在確認 Node.js 20+ 與 Python 套件..."
-if ! command -v node >/dev/null 2>&1 || [ "$(node -v | cut -d. -f1 | tr -d 'v')" -lt 20 ]; then
-    curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+# 2. 安裝 Node.js 22 LTS (需支援 node:sqlite) 與 Python 相依套件
+echo "[2/6] 正在確認 Node.js 22+ 與 Python 套件..."
+if ! command -v node >/dev/null 2>&1 || [ "$(node -v | cut -d. -f1 | tr -d 'v')" -lt 22 ]; then
+    curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
     sudo apt-get install -y nodejs
 fi
 
