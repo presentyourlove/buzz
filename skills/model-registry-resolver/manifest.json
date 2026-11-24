@@ -1,0 +1,23 @@
+{
+  "name": "model-registry-resolver",
+  "version": "1.0.0",
+  "description": "動態模型註冊解析器 - 統一介面註冊、解析、驗證 AI 模型配置，支援熱切換與回退",
+  "language": "python",
+  "entry_point": "registry.py",
+  "functions": [
+    "register_model",
+    "resolve_model",
+    "unregister_model",
+    "list_models",
+    "get_fallback_chain"
+  ],
+  "dependencies": [
+    "hashlib",
+    "json",
+    "time",
+    "typing"
+  ],
+  "tests": "test_registry.py",
+  "author": "Pollen",
+  "tags": ["model", "registry", "resolver", "ai", "fallback"]
+}

@@ -29,7 +29,7 @@ export function buildFrontmatter(meta = {}) {
 
 export class ObsidianWriter {
   constructor(config = {}) {
-    this.vaultPath = config.vault_path || 'c:/私人/ai agent/buzz-obsidian';
+    this.vaultPath = config.vault_path || process.env.OBSIDIAN_ROOT || (process.platform === 'win32' ? 'c:/私人/ai agent/buzz-obsidian' : '/opt/buzz-obsidian');
     this.outputDir = config.output_dir || 'wiki/02-Conversation-Digest';
   }
 

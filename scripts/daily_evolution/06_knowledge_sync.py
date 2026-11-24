@@ -17,8 +17,9 @@ import argparse
 from pathlib import Path
 from datetime import datetime, timezone
 
-BUZZ_BASE = Path(os.path.expandvars(r"%USERPROFILE%\.buzz"))
-DEFAULT_OBSIDIAN = Path(r"C:\私人\ai agent\buzz-obsidian")
+_IS_WIN = os.name == "nt"
+BUZZ_BASE = Path(os.path.expandvars(r"%USERPROFILE%\.buzz")) if _IS_WIN else (Path.home() / ".buzz")
+DEFAULT_OBSIDIAN = Path(os.environ.get("OBSIDIAN_ROOT") or (r"C:\私人\ai agent\buzz-obsidian" if _IS_WIN else "/opt/buzz-obsidian"))
 
 def get_sha256(file_path: Path) -> str:
     h = hashlib.sha256()

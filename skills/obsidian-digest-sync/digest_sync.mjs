@@ -8,16 +8,19 @@ import { DigestExtractor } from './digest_extractor.mjs';
 import { DigestFormatter } from './digest_formatter.mjs';
 import { ObsidianWriter } from './obsidian_writer.mjs';
 import { execFileSync } from 'node:child_process';
+import os from 'node:os';
 import path from 'node:path';
+
+const IS_WIN = process.platform === 'win32';
 
 export class DigestSync {
   constructor(config = {}) {
     this.config = {
       channel_id: config.channel_id || '5ca019f6-1a27-592a-b015-4baf0eb33572',
-      vault_path: config.vault_path || 'c:/私人/ai agent/buzz-obsidian',
+      vault_path: config.vault_path || process.env.OBSIDIAN_ROOT || (IS_WIN ? 'c:/私人/ai agent/buzz-obsidian' : '/opt/buzz-obsidian'),
       output_dir: config.output_dir || 'wiki/02-Conversation-Digest',
       sync_command: config.sync_command || 'node PLANS/sync_obsidian/main.mjs',
-      working_dir: config.working_dir || (process.platform === 'win32' ? 'C:/Users/user/.buzz' : '/c/Users/user/.buzz'),
+      working_dir: config.working_dir || (IS_WIN ? 'C:/Users/user/.buzz' : path.join(os.homedir(), '.buzz')),
       enabled: config.enabled !== false
     };
 

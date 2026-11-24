@@ -112,7 +112,7 @@ class SkillActivator:
         if user_buzz_path:
             self.user_buzz_dir = Path(user_buzz_path)
         else:
-            self.user_buzz_dir = Path("C:/Users/user/.buzz")
+            self.user_buzz_dir = Path("C:/Users/user/.buzz") if os.name == "nt" else (Path.home() / ".buzz")
         self.user_skills_dir = self.user_buzz_dir / ".agents" / "skills"
 
     def activate(

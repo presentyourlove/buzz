@@ -1,0 +1,299 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+GCP e2-micro (1GB RAM) Buzz 9 特工蜂群與統一守護總管
+功能：
+1. 在單一總管進程下啟動並守護 gcp_unified_daemons.mjs (:8888 Proxy / KeyMgr / Wax / ObsidianSync)。
+2. 讀取 ~/.config/buzz-agents/agents/managed-agents.json 啟動全部 9 位現役特工。
+3. 針對 1GB RAM 極限優化：
+   - 強制 --agents 1 (Lazy Pool 按需喚醒單一 Worker，取代 10 併發池，省下 ~3GB RAM)
+   - 設定 BUZZ_DISABLE_BROWSER_POOL=1 避免 Chromium 爆記憶體
+   - 設定 BUZZ_ACP_IDLE_TIMEOUT=120 閒置 2 分鐘即回收記憶體
+4. 啟動 :8080 proactive-trigger-orchestrator (若執行檔存在)。
+5. 支援崩潰自動拉起與檔案鎖單例保護。
+"""
+
+import fcntl
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+BUZZ_ROOT = Path(os.environ.get("BUZZ_ROOT", "/opt/buzz"))
+OBSIDIAN_ROOT = Path(os.environ.get("OBSIDIAN_ROOT", "/opt/buzz-obsidian"))
+AGENTS_BASE_DIR = Path(os.environ.get("BUZZ_APPDATA_DIR", str(Path.home() / ".config/buzz-agents")))
+AGENTS_DIR = AGENTS_BASE_DIR / "agents"
+MANAGED_AGENTS_PATH = AGENTS_DIR / "managed-agents.json"
+GLOBAL_CONFIG_PATH = AGENTS_DIR / "global-agent-config.json"
+LOG_DIR = AGENTS_DIR / "logs"
+DOT_BUZZ_DIR = Path.home() / ".buzz"
+LOCK_FILE = Path("/tmp/buzz_gcp_fleet.lock")
+RELAY_URL = os.environ.get("BUZZ_RELAY_URL", "wss://presentyourlove.communities.buzz.xyz")
+
+BIN_ACP = shutil.which("buzz-acp") or "/usr/local/bin/buzz-acp"
+BIN_AGENT = shutil.which("buzz-agent") or "/usr/local/bin/buzz-agent"
+BIN_ORCHESTRATOR = shutil.which("proactive-trigger-orchestrator") or "/usr/local/bin/proactive-trigger-orchestrator"
+NODE_BIN = shutil.which("node") or "/usr/bin/node"
+UNIFIED_DAEMONS_JS = BUZZ_ROOT / "deploy/gcp-e2-micro/gcp_unified_daemons.mjs"
+COMPOSITE_MCP_SH = BUZZ_ROOT / "tools/buzz-composite-mcp.sh"
+
+_running_procs: dict[str, dict] = {}
+_stopping = False
+
+
+def log(msg: str):
+    ts = time.strftime("%Y-%m-%d %H:%M:%S")
+    print(f"[{ts}] [GCP-Fleet] {msg}", flush=True)
+
+
+def load_dotenv(env_file: Path, target_env: dict):
+    if not env_file.exists():
+        return
+    try:
+        for line in env_file.read_text(encoding="utf-8", errors="ignore").splitlines():
+            trimmed = line.strip()
+            if not trimmed or trimmed.startswith("#") or "=" not in trimmed:
+                continue
+            k, v = trimmed.split("=", 1)
+            k = k.strip()
+            v = v.strip().strip("'\"")
+            if k and k not in target_env:
+                target_env[k] = v
+    except Exception as e:
+        log(f"⚠️ 讀取 {env_file} 失敗: {e}")
+
+
+def load_global_env() -> dict:
+    env = os.environ.copy()
+    load_dotenv(BUZZ_ROOT / ".env", env)
+    load_dotenv(DOT_BUZZ_DIR / ".env", env)
+
+    if GLOBAL_CONFIG_PATH.exists():
+        try:
+            gcfg = json.loads(GLOBAL_CONFIG_PATH.read_text(encoding="utf-8"))
+            for k, v in (gcfg.get("env_vars") or {}).items():
+                env[str(k)] = str(v)
+        except Exception as e:
+            log(f"⚠️ 讀取 global-agent-config.json 失敗: {e}")
+
+    env["BUZZ_ROOT"] = str(BUZZ_ROOT)
+    env["OBSIDIAN_ROOT"] = str(OBSIDIAN_ROOT)
+    env["BUZZ_APPDATA_DIR"] = str(AGENTS_BASE_DIR)
+    env["BUZZ_DISABLE_BROWSER_POOL"] = "1"
+    env["CARGO_BUILD_JOBS"] = "1"
+    env["NODE_OPTIONS"] = "--max-old-space-size=96"
+    return env
+
+
+def resolve_mcp_command() -> str:
+    if COMPOSITE_MCP_SH.exists():
+        os.chmod(COMPOSITE_MCP_SH, 0o755)
+        return str(COMPOSITE_MCP_SH)
+    return shutil.which("buzz-dev-mcp") or "/usr/local/bin/buzz-dev-mcp"
+
+
+def build_agent_specs() -> list[dict]:
+    if not MANAGED_AGENTS_PATH.exists():
+        log(f"❌ 找不到 {MANAGED_AGENTS_PATH}，僅啟動守護引擎。")
+        return []
+
+    records = json.loads(MANAGED_AGENTS_PATH.read_text(encoding="utf-8"))
+    defs_by_slug = {r.get("slug"): r for r in records if not r.get("pubkey") and r.get("slug")}
+
+    specs = []
+    for rec in records:
+        pubkey = rec.get("pubkey")
+        priv_nsec = rec.get("private_key_nsec") or rec.get("private_key")
+        if not pubkey or not priv_nsec or not rec.get("is_active", True):
+            continue
+
+        persona_def = defs_by_slug.get(rec.get("persona_id"), {})
+        merged_env = {}
+        for k, v in (persona_def.get("env_vars") or {}).items():
+            merged_env[str(k)] = str(v)
+        for k, v in (rec.get("env_vars") or {}).items():
+            merged_env[str(k)] = str(v)
+
+        raw_provider = (rec.get("provider") or "openrouter").lower()
+        provider = "openai" if raw_provider in ("openai-compat", "openai") else raw_provider
+        model = rec.get("model") or persona_def.get("model") or ""
+
+        merged_env["BUZZ_AGENT_PROVIDER"] = provider
+        if model:
+            merged_env["BUZZ_AGENT_MODEL"] = model
+            if provider == "openai":
+                merged_env.setdefault("OPENAI_COMPAT_MODEL", model)
+
+        # e2-micro (1GB RAM) 極致省記憶體覆寫設定
+        merged_env["BUZZ_PRIVATE_KEY"] = priv_nsec
+        merged_env["BUZZ_RELAY_URL"] = rec.get("relay_url") or RELAY_URL
+        if rec.get("auth_tag"):
+            merged_env["BUZZ_AUTH_TAG"] = rec["auth_tag"]
+        if rec.get("system_prompt"):
+            merged_env["BUZZ_ACP_SYSTEM_PROMPT"] = rec["system_prompt"]
+        merged_env["BUZZ_ACP_TURN_LIVENESS_SECS"] = "15"
+        merged_env["BUZZ_ACP_IDLE_TIMEOUT"] = "120"
+        merged_env["BUZZ_ACP_MAX_TURN_DURATION"] = "1800"
+        merged_env["BUZZ_DISABLE_BROWSER_POOL"] = "1"
+        merged_env["CARGO_BUILD_JOBS"] = "1"
+
+        specs.append({
+            "name": rec.get("name") or rec.get("display_name") or pubkey[:8],
+            "pubkey": pubkey,
+            "priv_nsec": priv_nsec,
+            "model": model,
+            "respond_to": rec.get("respond_to") or "anyone",
+            "env": merged_env,
+        })
+    return specs
+
+
+def spawn_managed(name: str, cmd: list[str], env: dict, cwd: Path, log_path: Path):
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+    log_f = open(log_path, "a", encoding="utf-8", buffering=1)
+    proc = subprocess.Popen(
+        cmd,
+        cwd=str(cwd),
+        env=env,
+        stdout=log_f,
+        stderr=subprocess.STDOUT,
+        start_new_session=True,
+    )
+    _running_procs[name] = {
+        "proc": proc,
+        "cmd": cmd,
+        "env": env,
+        "cwd": cwd,
+        "log_path": log_path,
+        "log_file": log_f,
+        "restarts": 0,
+        "last_start": time.time(),
+    }
+    log(f"✅ 已啟動 [{name}] (PID={proc.pid})")
+
+
+def handle_signal(signum, _frame):
+    global _stopping
+    log(f"⚠️ 收到系統信號 {signum}，正在優雅終止所有守護與特工進程...")
+    _stopping = True
+    for name, info in list(_running_procs.items()):
+        proc = info.get("proc")
+        if proc and proc.poll() is None:
+            try:
+                os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+            except Exception:
+                proc.terminate()
+    time.sleep(2)
+    for name, info in list(_running_procs.items()):
+        proc = info.get("proc")
+        if proc and proc.poll() is None:
+            try:
+                os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+            except Exception:
+                proc.kill()
+        if info.get("log_file"):
+            info["log_file"].close()
+    sys.exit(0)
+
+
+def main():
+    signal.signal(signal.SIGTERM, handle_signal)
+    signal.signal(signal.SIGINT, handle_signal)
+
+    lock_fp = open(LOCK_FILE, "w")
+    try:
+        fcntl.flock(lock_fp, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        log("❌ 已有另一個 gcp_buzz_fleet_supervisor 實例正在運行，退出。")
+        sys.exit(1)
+
+    base_env = load_global_env()
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+
+    # 1. 優先啟動四合一 Node.js 守護進程 (:8888 Proxy 必須先就緒)
+    if UNIFIED_DAEMONS_JS.exists():
+        spawn_managed(
+            "unified-daemons",
+            [NODE_BIN, "--max-old-space-size=96", str(UNIFIED_DAEMONS_JS)],
+            base_env,
+            BUZZ_ROOT,
+            LOG_DIR / "unified_daemons.log",
+        )
+        time.sleep(2)
+    else:
+        log(f"⚠️ 找不到 {UNIFIED_DAEMONS_JS}")
+
+    # 2. 若編譯了 Trigger Orchestrator，啟動 :8080 微服務
+    if Path(BIN_ORCHESTRATOR).exists():
+        (BUZZ_ROOT / "data/triggers").mkdir(parents=True, exist_ok=True)
+        spawn_managed(
+            "orchestrator",
+            [BIN_ORCHESTRATOR, "--port", "8080", "--storage-dir", str(BUZZ_ROOT / "data/triggers")],
+            base_env,
+            BUZZ_ROOT,
+            LOG_DIR / "orchestrator.log",
+        )
+
+    # 3. 逐一啟動 9 位特工（錯開 1.5 秒避免開機 CPU 瞬時搶佔）
+    if not Path(BIN_ACP).exists() or not Path(BIN_AGENT).exists():
+        log(f"⚠️ 尚未安裝 Linux 版執行檔 ({BIN_ACP} / {BIN_AGENT})，目前僅維持守護引擎運行。")
+    else:
+        mcp_cmd = resolve_mcp_command()
+        specs = build_agent_specs()
+        log(f"準備啟動 {len(specs)} 位特工 (單例按需喚醒模式 --agents 1)...")
+        for spec in specs:
+            agent_env = base_env.copy()
+            agent_env.update(spec["env"])
+            cmd = [
+                BIN_ACP,
+                "--relay-url", agent_env["BUZZ_RELAY_URL"],
+                "--private-key", spec["priv_nsec"],
+                "--agent-command", BIN_AGENT,
+                "--agent-args", "",
+                "--mcp-command", mcp_cmd,
+                "--agents", "1",
+                "--subscribe", "mentions",
+                "--dedup", "queue",
+                "--session-policy", "thread",
+                "--multiple-event-handling", "steer",
+                "--permission-mode", "bypassPermissions",
+                "--respond-to", spec["respond_to"],
+            ]
+            if spec["model"]:
+                cmd.extend(["--model", spec["model"]])
+            spawn_managed(
+                f"agent-{spec['name'].lower()}",
+                cmd,
+                agent_env,
+                BUZZ_ROOT,
+                LOG_DIR / f"{spec['pubkey']}__gcp.log",
+            )
+            time.sleep(1.5)
+
+    # 4. 常駐監控與自癒迴圈
+    log("🛡️ GCP e2-micro 蜂群總管已進入 24/7 常駐守護迴圈。")
+    while not _stopping:
+        time.sleep(10)
+        for name, info in list(_running_procs.items()):
+            proc = info["proc"]
+            rc = proc.poll()
+            if rc is not None:
+                uptime = time.time() - info["last_start"]
+                info["restarts"] = 0 if uptime > 300 else info["restarts"] + 1
+                delay = min(5 * (2 ** min(info["restarts"], 4)), 60)
+                log(f"⚠️ [{name}] 異常退出 (exit={rc})，將在 {delay} 秒後自動重啟...")
+                try:
+                    info["log_file"].close()
+                except Exception:
+                    pass
+                time.sleep(delay)
+                if not _stopping:
+                    spawn_managed(name, info["cmd"], info["env"], info["cwd"], info["log_path"])
+
+
+if __name__ == "__main__":
+    main()

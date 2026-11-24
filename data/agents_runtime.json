@@ -7,7 +7,7 @@
     ],
     "displayName": "Fizz (秘書)",
     "id": "fizz",
-    "lastActiveAt": "2026-11-22T04:54:32.008316+00:00",
+    "lastActiveAt": "2026-11-22T14:51:15.816286+00:00",
     "metadata": {
       "department": "秘書處",
       "model": "gemini-3.1-flash-lite"
@@ -42,7 +42,7 @@
     ],
     "displayName": "Honey2 (架構企劃官)",
     "id": "honey2",
-    "lastActiveAt": "2026-11-22T04:54:32.008316+00:00",
+    "lastActiveAt": "2026-11-22T05:47:25.502739+00:00",
     "metadata": {
       "department": "技術開發部",
       "model": "nemotron-3-ultra-550b-a55b:free"
@@ -60,7 +60,7 @@
     ],
     "displayName": "Pollen (技術架構師)",
     "id": "pollen",
-    "lastActiveAt": "2026-11-22T04:54:32.008316+00:00",
+    "lastActiveAt": "2026-11-22T05:47:25.502739+00:00",
     "metadata": {
       "department": "技術開發部",
       "model": "nemotron-3-ultra-550b-a55b"
@@ -78,7 +78,7 @@
     ],
     "displayName": "Sentry (品質與資安總監)",
     "id": "sentry",
-    "lastActiveAt": "2026-11-22T04:54:32.008316+00:00",
+    "lastActiveAt": "2026-11-22T05:47:25.502739+00:00",
     "metadata": {
       "department": "品質監控部",
       "model": "nemotron-3.5-lightning:free"
@@ -96,13 +96,67 @@
     ],
     "displayName": "Wax (記憶整理員)",
     "id": "wax",
-    "lastActiveAt": "2026-11-22T04:54:32.008316+00:00",
+    "lastActiveAt": "2026-11-24T02:13:39.062437+00:00",
     "metadata": {
       "department": "記憶整理部",
       "model": "nemotron-3.5-super-vl:free"
     },
     "name": "Wax",
     "role": "記憶整理部 / Obsidian 知識庫與對話清洗",
+    "status": "idle"
+  },
+  {
+    "capabilities": [
+      "fundamental-analysis",
+      "sec-filings",
+      "valuation",
+      "macro-economics"
+    ],
+    "displayName": "Nectar (投資部基本面)",
+    "id": "nectar",
+    "lastActiveAt": "2026-11-23T07:50:00+00:00",
+    "metadata": {
+      "department": "投資部",
+      "model": "inclusionai/ling-3.2-flash:free"
+    },
+    "name": "Nectar",
+    "role": "投資部分析員 A / 基本面價值評估與財報三表",
+    "status": "idle"
+  },
+  {
+    "capabilities": [
+      "technical-analysis",
+      "momentum",
+      "price-volume",
+      "sentiment"
+    ],
+    "displayName": "Comb (投資部技術動能)",
+    "id": "comb",
+    "lastActiveAt": "2026-11-23T07:50:00+00:00",
+    "metadata": {
+      "department": "投資部",
+      "model": "baidu/ernie-5.5-flash-preview:free"
+    },
+    "name": "Comb",
+    "role": "投資部分析員 B / 技術面量價結構與市場動能",
+    "status": "idle"
+  },
+  {
+    "capabilities": [
+      "portfolio-synthesis",
+      "cross-verification",
+      "risk-control",
+      "var"
+    ],
+    "displayName": "Royal (投資部整合總監)",
+    "id": "royal",
+    "lastActiveAt": "2026-11-23T07:50:00+00:00",
+    "metadata": {
+      "department": "投資部",
+      "model": "google/gemma-4-31b-it:free"
+    },
+    "name": "Royal",
+    "role": "投資部整合員 C / 交叉審查裁決與風控建議",
     "status": "idle"
   }
 ]

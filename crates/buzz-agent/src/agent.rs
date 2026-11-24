@@ -1417,39 +1417,21 @@ impl RunCtx<'_> {
             // 單一 Turn 內僅允許發送一次成功的頻道訊息 (messages send)；若因 Handoff 或模型失憶重複發起發布，一律源頭攔截，
             // 避免 Honey 發生連續回覆 12 次之重播洗版風暴。
             // 注意：
-            // 1. 貼表情符號 (reactions add) 不受此限，亦不會消耗此回覆訊息計數。
-            // 2. 僅在先前已「成功發布」(*reply_publish_count > 0) 時進行防重放攔截。
-            // 3. 若前次發布失敗（如 Exit Code != 0），允許在同一 Turn 內修正重試（最多 3 次嘗試），避免首次失敗即被封口。
+            // 【硬門禁攔截】：特工嚴禁透過 Shell/CLI 執行 `buzz messages send`。
+            // 特工回覆訊息統一由回合結束時直接產出文字（Assistant Message），
+            // 由系統底層 auto_publish_fallback 帶安全憑證自動推播，防止 CLI 參數報錯與發布死循環。
             if is_buzz_send_message_call(call, self.mcp) {
-                if *reply_publish_count > 0 {
-                    tracing::warn!(
-                        session_id = self.session_id,
-                        tool_name = %call.name,
-                        reply_publish_count = *reply_publish_count,
-                        "agent: duplicate publish suppressed in turn to prevent replay storm"
-                    );
-                    let suppressed_text = "Notice: Your message was already published to the channel earlier in this turn. Duplicate publish is suppressed. Conclude your turn now.";
-                    let mut result = synthetic_tool_result(call, suppressed_text.into());
-                    result.is_error = false;
-                    emit_completed(self.wire, self.session_id, call, &result).await;
-                    results[idx] = Some(result);
-                    continue;
-                } else if *publish_attempt_count >= 3 {
-                    tracing::warn!(
-                        session_id = self.session_id,
-                        tool_name = %call.name,
-                        publish_attempt_count = *publish_attempt_count,
-                        "agent: publish attempts limit reached in turn"
-                    );
-                    let suppressed_text = "Notice: Message publish failed repeatedly (3 attempts). Conclude your turn now.";
-                    let mut result = synthetic_tool_result(call, suppressed_text.into());
-                    result.is_error = true;
-                    emit_completed(self.wire, self.session_id, call, &result).await;
-                    results[idx] = Some(result);
-                    continue;
-                } else {
-                    *publish_attempt_count += 1;
-                }
+                tracing::warn!(
+                    session_id = self.session_id,
+                    tool_name = %call.name,
+                    "agent: intercepted unauthorized shell publish attempt; enforcing native text output"
+                );
+                let reject_text = "【系統通訊門禁攔截】：嚴禁使用 Shell/CLI 執行 `buzz messages send` 發布訊息！\n特工發言請直接在對話中產出回覆文字（Assistant Message），底層系統會在回合結束時安全自動送達頻道。\n請立即停止調用通訊命令，並直接輸出您的工作進度、回覆或審查結論文字：";
+                let mut result = synthetic_tool_result(call, reject_text.into());
+                result.is_error = true;
+                emit_completed(self.wire, self.session_id, call, &result).await;
+                results[idx] = Some(result);
+                continue;
             }
 
             // Built-in load_skill: execute inline, no MCP round-trip.
@@ -2096,12 +2078,24 @@ impl RunCtx<'_> {
         let temp_script_filename = format!("buzz_auto_pub_script_{}.py", uuid::Uuid::new_v4());
         let temp_script_path = temp_dir.join(&temp_script_filename);
 
-        let py_script_code = r#"import os, sys, shutil, subprocess
+        let py_script_code = r#"import os, sys, shutil, subprocess, re
 
 text_path = sys.argv[1]
 channel_id = sys.argv[2]
 reply_to = sys.argv[3] if len(sys.argv) > 3 and sys.argv[3] != "None" else None
 priv_key = sys.argv[4] if len(sys.argv) > 4 and sys.argv[4] != "None" else None
+
+AGENT_PUBKEYS = {
+    "fizz": "5ef9a934c33b784684cded5768e9bdd6dc7ff7274db79870aef6a9c846bf2d4a",
+    "honey": "76730abcadc769f9629cf896b6fc420aceaa4bc7d6676cf749c9520cb224f808",
+    "pollen": "6f38f58d91639441121b2190e3456426e8af4d171c90390d136f279fceb71b53",
+    "honey2": "8be9ec04ad41e494be9c6e61fecbc3a5ff24c2ed2cf10bc163c98f8e0d9b4b0a",
+    "sentry": "8b28b7c24424342da3f57e0025eb7fd6f4cc9a13e87d8ce9e0efc12a17ff7779",
+    "wax": "60f596b66f0ac0195a2443e97d489d00faddaaa6600e45e5a553ddb3637afb95",
+    "nectar": "f18cfe52bc0254d1f641a07859b271b1acb9f549b0da0650d34338bb09340b51",
+    "comb": "635680275ad8a09c76a04bcde71a6f891765da7fcbc6d76a5c24634514f02fa0",
+    "royal": "fbe8ab04e221b355472717f381dbba922c581bcda91a9bd2d59dd55e8bbf3cd5",
+}
 
 buzz_bin = shutil.which('buzz') or os.path.expandvars(r'%LOCALAPPDATA%\Buzz\buzz.exe')
 with open(text_path, 'r', encoding='utf-8') as f:
@@ -2112,6 +2106,12 @@ if reply_to:
     args.extend(['--reply-to', reply_to])
 if priv_key:
     args.extend(['--private-key', priv_key])
+
+# 掃描文字中提及的特工名稱（支援 Markdown 粗體 **@Pollen** 或 中文標點 ：@Pollen 等），顯式追加 --mention
+found_mentions = set(m.lower() for m in re.findall(r'@([a-zA-Z0-9_-]+)', content))
+for name in found_mentions:
+    if name in AGENT_PUBKEYS:
+        args.extend(['--mention', AGENT_PUBKEYS[name]])
 
 res = subprocess.run(args, capture_output=True, text=True)
 if res.stdout:

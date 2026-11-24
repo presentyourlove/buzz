@@ -7,4 +7,5 @@
 - collab-protocol: 7-step document collaboration protocol
 - daily-evolution-generators: Generate daily evolution cards
 - obsidian-digest-sync: Bi-directional sync with Obsidian
+- investment-research: Market fundamentals, technicals, SEC EDGAR & FRED data fetcher (yfinance)
 *(On-demand: load `skills/<name>/SKILL.md` when activated)*

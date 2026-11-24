@@ -4,7 +4,7 @@ import type { Agent, AgentStatus, WSMessage } from '@/types'
 import { useApi } from '@/composables'
 import { useTelemetryStore } from './telemetry'
 
-// 預設蜂群 6 大特工真實名冊 (離線韌性架構)
+// 預設蜂群 9 大特工真實名冊 (離線韌性架構)
 const BUZZ_TEAM_AGENTS: Agent[] = [
   {
     id: 'fizz',
@@ -65,6 +65,36 @@ const BUZZ_TEAM_AGENTS: Agent[] = [
     lastActiveAt: new Date().toISOString(),
     capabilities: ['memory', 'obsidian', 'knowledge-base', 'cleanup'],
     metadata: { department: '記憶整理部', model: 'nemotron-3.5-super-vl:free' },
+  },
+  {
+    id: 'nectar',
+    name: 'Nectar',
+    displayName: 'Nectar (投資部基本面)',
+    role: '投資部分析員 A / 基本面價值評估與財報三表',
+    status: 'idle',
+    lastActiveAt: new Date().toISOString(),
+    capabilities: ['fundamental-analysis', 'sec-filings', 'valuation', 'macro-economics'],
+    metadata: { department: '投資部', model: 'inclusionai/ling-3.2-flash:free' },
+  },
+  {
+    id: 'comb',
+    name: 'Comb',
+    displayName: 'Comb (投資部技術動能)',
+    role: '投資部分析員 B / 技術面量價結構與市場動能',
+    status: 'idle',
+    lastActiveAt: new Date().toISOString(),
+    capabilities: ['technical-analysis', 'momentum', 'price-volume', 'sentiment'],
+    metadata: { department: '投資部', model: 'baidu/ernie-5.5-flash-preview:free' },
+  },
+  {
+    id: 'royal',
+    name: 'Royal',
+    displayName: 'Royal (投資部整合總監)',
+    role: '投資部整合員 C / 交叉審查裁決與風控建議',
+    status: 'idle',
+    lastActiveAt: new Date().toISOString(),
+    capabilities: ['portfolio-synthesis', 'cross-verification', 'risk-control', 'var'],
+    metadata: { department: '投資部', model: 'google/gemma-4-31b-it:free' },
   },
 ]
 

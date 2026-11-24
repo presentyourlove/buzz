@@ -8,7 +8,7 @@ import path from 'node:path';
 
 export class ObsidianDigestSync {
   constructor(config = {}) {
-    this.vaultPath = config.vault_path || 'C:/私人/ai agent/buzz-obsidian';
+    this.vaultPath = config.vault_path || process.env.OBSIDIAN_ROOT || (process.platform === 'win32' ? 'C:/私人/ai agent/buzz-obsidian' : '/opt/buzz-obsidian');
     this.dailyFolder = config.daily_note_folder || '02-Conversation-Digest/Daily';
     this.tags = config.tags || ['daily-evolution', 'buzz', 'auto-sync'];
   }

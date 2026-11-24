@@ -16,7 +16,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-DEFAULT_CLI = "C:/Users/user/AppData/Local/Buzz/buzz.exe"
+DEFAULT_CLI = os.environ.get("BUZZ_CLI_PATH") or ("C:/Users/user/AppData/Local/Buzz/buzz.exe" if os.name == "nt" else "/usr/local/bin/buzz")
 DEFAULT_CHANNEL = "5ca019f6-1a27-592a-b015-4baf0eb33572"
 DEFAULT_RELAY = "wss://presentyourlove.communities.buzz.xyz"
 

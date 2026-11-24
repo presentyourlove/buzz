@@ -20,9 +20,14 @@ import subprocess
 from datetime import datetime
 from pathlib import Path
 
-# 加入 daily_evolution 模組路徑
+# 加入 daily_evolution 模組路徑（支援 Windows / Linux 跨平台自適應）
+_IS_WIN = os.name == "nt"
 SCRIPT_DIR = Path(__file__).resolve().parent
-EVOLUTION_MODULE_DIR = Path(r"C:\Users\user\.buzz\PLANS\daily_evolution")
+_BUZZ_ROOT = os.environ.get("BUZZ_ROOT") or (r"C:\私人\ai agent\buzz" if _IS_WIN else "/opt/buzz")
+WORKSPACE_ROOT = r"C:\Users\user\.buzz" if _IS_WIN else str(Path.home() / ".buzz")
+EVOLUTION_MODULE_DIR = Path(WORKSPACE_ROOT) / "PLANS" / "daily_evolution"
+if not EVOLUTION_MODULE_DIR.exists():
+    EVOLUTION_MODULE_DIR = Path(_BUZZ_ROOT) / "PLANS" / "daily_evolution"
 if str(EVOLUTION_MODULE_DIR) not in sys.path:
     sys.path.insert(0, str(EVOLUTION_MODULE_DIR))
 
@@ -32,12 +37,15 @@ except ImportError as e:
     print(f"[錯誤] 無法匯入 DailyEvolution 模組: {e}")
     sys.exit(1)
 
-MANAGED_AGENTS_PATH = r"C:\Users\user\AppData\Roaming\xyz.block.buzz.app\agents\managed-agents.json"
-BUZZ_CLI_PATH = r"C:\Users\user\AppData\Local\Buzz\buzz.exe"
-DEFAULT_RELAY_URL = "wss://presentyourlove.communities.buzz.xyz"
+_APPDATA_AGENTS = os.environ.get("BUZZ_APPDATA_DIR") or (
+    os.path.join(os.environ.get("APPDATA", r"C:\Users\user\AppData\Roaming"), "xyz.block.buzz.app")
+    if _IS_WIN else str(Path.home() / ".config/buzz-agents")
+)
+MANAGED_AGENTS_PATH = os.path.join(_APPDATA_AGENTS, "agents", "managed-agents.json")
+BUZZ_CLI_PATH = os.environ.get("BUZZ_CLI_PATH") or (r"C:\Users\user\AppData\Local\Buzz\buzz.exe" if _IS_WIN else "/usr/local/bin/buzz")
+DEFAULT_RELAY_URL = os.environ.get("BUZZ_RELAY_URL", "wss://presentyourlove.communities.buzz.xyz")
 USER_DM_CHANNEL = "af946a63-dd43-4050-baea-65140d47fc42"
 ENGINEERING_CHANNEL = "5ca019f6-1a27-592a-b015-4baf0eb33572"
-WORKSPACE_ROOT = r"C:\Users\user\.buzz"
 
 
 def sanitize_mentions(text: str) -> str:

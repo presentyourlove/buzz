@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -12,14 +13,17 @@ const FAILURE_LOG = path.join(WORK_LOGS_DIR, 'daily_evolution_failure.log');
 // Target Channel ID requested by Boss
 const TARGET_CHANNEL_ID = process.env.BUZZ_CHANNEL_ID || '5ca019f6-1a27-592a-b015-4baf0eb33572';
 
+const IS_WIN = process.platform === 'win32';
+const DEFAULT_BUZZ_CLI = process.env.BUZZ_CLI_PATH || (IS_WIN ? 'C:/Users/user/AppData/Local/Buzz/buzz.exe' : '/usr/local/bin/buzz');
+
 const ENV = {
   ...process.env,
   BUZZ_CHANNEL_ID: TARGET_CHANNEL_ID,
   BUZZ_RELAY_URL: process.env.BUZZ_RELAY_URL || 'wss://presentyourlove.communities.buzz.xyz',
   BUZZ_PRIVATE_KEY: process.env.BUZZ_PRIVATE_KEY || 'nsec1ly388ent2cvr7f9rscxffxgmvuljggxx374sjkfvwee4zrl3p89sqfjmce',
   BUZZ_AUTH_TAG: process.env.BUZZ_AUTH_TAG || '["auth","2d29f28fd5106795c630120d7e5b062bc4f5caa8057b4a6a374b7468cdc5de8e","","6f67f68423fe1877d312046cc63cf0106b7f31f284eb51d586dc036a235aeb8433d159d97c37e2b927b40fdc68eff0e1071fdaf56c497494d1779a8bc7fc6118"]',
-  BUZZ_CLI: process.env.BUZZ_CLI || 'C:/Users/user/AppData/Local/Buzz/buzz.exe',
-  BUZZ_CLI_PATH: process.env.BUZZ_CLI_PATH || 'C:/Users/user/AppData/Local/Buzz/buzz.exe',
+  BUZZ_CLI: process.env.BUZZ_CLI || DEFAULT_BUZZ_CLI,
+  BUZZ_CLI_PATH: process.env.BUZZ_CLI_PATH || DEFAULT_BUZZ_CLI,
   PYTHONIOENCODING: 'utf-8',
   PYTHONUTF8: '1',
 };
@@ -120,8 +124,8 @@ async function main() {
   log('Proposal generated and posted successfully!');
   console.log(pyRes.stdout.trim());
 
-  // Auto-sync artifacts to C:/Users/user/.buzz/ and knowledge base
-  const userBuzz = 'C:/Users/user/.buzz';
+  // Auto-sync artifacts to ~/.buzz/ and knowledge base
+  const userBuzz = IS_WIN ? 'C:/Users/user/.buzz' : path.join(os.homedir(), '.buzz');
   if (fs.existsSync(userBuzz)) {
     for (const dirName of ['PLANS', 'WORK_LOGS', 'GUIDES', 'OUTBOX']) {
       const srcDir = path.join(REPO_ROOT, dirName);

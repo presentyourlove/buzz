@@ -154,6 +154,22 @@
       "description": "策略協同調度框架",
       "lazy_loading": true,
       "path": "skills/strategies"
+    },
+    {
+      "name": "investment-research",
+      "tier": "analytical",
+      "language": "python",
+      "description": "投資部分析數據擷取工具（yfinance 行情財報、技術動能、SEC EDGAR 與 FRED 總經指標）",
+      "lazy_loading": true,
+      "path": "skills/investment-research"
+    },
+    {
+      "name": "zero-defect-release-gate",
+      "tier": "core",
+      "language": "python",
+      "description": "零缺陷發版閘門：預檢 + Triple Gate + 第4道門檻（cargo check 0 warning、二進制/啟動/記憶體基準）+ 自動熔斷回滾",
+      "lazy_loading": false,
+      "path": "skills/zero-defect-release-gate"
     }
   ]
 }

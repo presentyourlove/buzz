@@ -140,6 +140,37 @@ impl ModelRegistry {
             .with_candidate(ModelCandidate::new("google", "models/gemini-3.1-flash-lite", 1))
             .with_candidate(ModelCandidate::new("nvidia", "nvidia/nemotron-3.5-lightning:free", 2));
         map.insert("default".to_string(), default_chain);
+
+        // Wax 與投資部三特工（Nectar, Comb, Royal）降級鏈：OpenRouter 首選 -> NIM 存活後備 -> Gemini Lite
+        let extra_specs = [
+            (
+                "Wax",
+                "nvidia/nemotron-3.5-super-vl:free",
+                "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            ),
+            (
+                "Nectar",
+                "inclusionai/ling-3.2-flash:free",
+                "moonshotai/kimi-k3.1-pro",
+            ),
+            (
+                "Comb",
+                "baidu/ernie-5.5-flash-preview:free",
+                "z-ai/glm-5.3-flash",
+            ),
+            (
+                "Royal",
+                "google/gemma-4-31b-it:free",
+                "google/gemma-4-31b-it",
+            ),
+        ];
+        for (role, primary, nim_fallback) in extra_specs {
+            let chain = ModelFallbackChain::new(role)
+                .with_candidate(ModelCandidate::new("openrouter", primary, 1))
+                .with_candidate(ModelCandidate::new("nvidia", nim_fallback, 2))
+                .with_candidate(ModelCandidate::new("google", "models/gemini-3.1-flash-lite", 3));
+            map.insert(role.to_string(), chain);
+        }
     }
 
     /// 註冊或更新指定角色之降級鏈
@@ -207,5 +238,38 @@ mod tests {
         let last = registry.report_failure("default", "nvidia/nemotron-3.5-lightning:free", "HTTP 404");
         assert!(last.is_none());
         assert!(registry.resolve_model("default").is_none());
+    }
+
+    #[test]
+    fn test_investment_agents_fallback_chains() {
+        let registry = ModelRegistry::new();
+
+        let nectar = registry.resolve_model("Nectar").expect("Nectar primary model");
+        assert_eq!(nectar.model_id, "inclusionai/ling-3.2-flash:free");
+        let nectar_fb = registry
+            .report_failure("Nectar", "inclusionai/ling-3.2-flash:free", "HTTP 404")
+            .expect("Nectar NIM fallback");
+        assert_eq!(nectar_fb.model_id, "moonshotai/kimi-k3.1-pro");
+
+        let comb = registry.resolve_model("Comb").expect("Comb primary model");
+        assert_eq!(comb.model_id, "baidu/ernie-5.5-flash-preview:free");
+        let comb_fb = registry
+            .report_failure("Comb", "baidu/ernie-5.5-flash-preview:free", "HTTP 404")
+            .expect("Comb NIM fallback");
+        assert_eq!(comb_fb.model_id, "z-ai/glm-5.3-flash");
+
+        let royal = registry.resolve_model("Royal").expect("Royal primary model");
+        assert_eq!(royal.model_id, "google/gemma-4-31b-it:free");
+        let royal_fb = registry
+            .report_failure("Royal", "google/gemma-4-31b-it:free", "HTTP 404")
+            .expect("Royal NIM fallback");
+        assert_eq!(royal_fb.model_id, "google/gemma-4-31b-it");
+
+        let wax = registry.resolve_model("Wax").expect("Wax primary model");
+        assert_eq!(wax.model_id, "nvidia/nemotron-3.5-super-vl:free");
+        let wax_fb = registry
+            .report_failure("Wax", "nvidia/nemotron-3.5-super-vl:free", "HTTP 404")
+            .expect("Wax NIM fallback");
+        assert_eq!(wax_fb.model_id, "nvidia/nemotron-3.5-super-vl-120b-a12b");
     }
 }

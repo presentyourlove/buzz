@@ -140,6 +140,9 @@ def launch_daemon(cmd, cwd=None, hide_window=True):
             cwd=cwd or TOOLS_DIR,
             creationflags=flags,
             startupinfo=hidden_startupinfo() if hide_window else None,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
             close_fds=True
         )
         return True

@@ -1763,6 +1763,64 @@ just reset          # ⚠️  Wipe data + recreate
     - `crates/buzz-acp/src/lib.rs`：註冊匯出 `pub mod circuit_breaker;`
     - `README.md`：記錄 Phase 86 無損升級與 A1-A3 架構進化報告
 
+### [Phase 87] 9 特工全景擴編、投資部 Private 作戰室與全域存活模型重整 (2026-11-23)
+- **蜂巢組織擴編、頻道重構、模型重配與投研技能上線**：
+  - **核心實作落地**：
+    1. **頻道更名與私密投資部建置**：
+       - 原 `general` (`5ca019f6-1a27-592a-b015-4baf0eb33572`) 更名為 **`The Hive`**（10 名成員：Owner + 6 admin + 3 bot）。
+       - 新建 **`投資部`** 頻道（UUID `0b42aff1-e28a-48ec-931f-6dc80529bb7c`，`type: stream`，`visibility: private`），成員嚴格限定為主理人 + Fizz、Wax、Nectar、Comb、Royal（共 6 名，排除 Sentry、Honey、Honey2、Pollen）。
+    2. **9 位特工擴編、金鑰簽發與 Relay 實機發布**：
+       - 新增投資部編制：**Nectar**（基本面 A）、**Comb**（技術動能 B）、**Royal**（綜合整合 C），簽發獨立 Nostr 金鑰對與 NIP-OA `auth_tag`（`crates/buzz-sdk/examples/gen_agent_keys.rs`），實機發布 6 筆 `kind:30175` Persona 與 9 筆 `kind:30177` Agent 實例至 Relay。
+    3. **全域存活模型與雙副本同步**：
+       - 盤點 OpenRouter 免費池與 NVIDIA NIM 存活端點，於 `tools/openrouter_key_manager.mjs` 與 `crates/buzz-agent/src/models/registry.rs` 確立 9 特工零撞車主/備降級矩陣。
+       - 同步更新 `docs/GLOBAL_AGENT_PROMPT.md`、`docs/agent_personas/`、`dashboard/src/stores/agent.ts`、`data/agents_runtime.json` 與 `C:\私人\tools\` 雙副本腳本，並將 `01_collect_signals.py` 硬編碼 `general` 改為 UUID。
+    4. **Obsidian 投研知識庫與 Python 技能落地**：
+       - 建立 `buzz-obsidian/wiki/investments/INDEX.md`（同步更新總索引與 `agent.md`）。
+       - 新增 `skills/investment-research/`（`SKILL.md`、`market_data_fetcher.py`、`test_market_data_fetcher.py`）並整合至 `skills/INDEX.md` 與 `skills/manifest.json`（搭配 `yfinance 1.8.0`）。
+  - **自動化驗證結果**：
+    - `tools/test_agent_pairing.py`：9/9 特工配對與 Welcome Team 驗證通過。
+    - `skills/investment-research/test_market_data_fetcher.py`：6/6 單元測試通過。
+    - `tests/regression_tests.py`：18/18 通過。
+    - `cargo test -p buzz-agent --lib models`：7/7 通過（含 `test_investment_agents_fallback_chains`，`655 filtered out`）。
+    - `tests/run_all_security_tests.py`：`test_obsidian_integrity.py` 5/7 通過、`test_buzz_security_and_hooks.py` 14/15 通過（僅餘 3 項既有的預存環境失敗：`.scratch` 根目錄項目、舊失效 wikilink 與 `skills/qa-guard/src/syntax_checker.rs` 大括號不平衡）。
+- **檔案清單 (File Inventory)**：
+  - **新增 (Added)**：
+    - `crates/buzz-sdk/examples/gen_agent_keys.rs`：新特工金鑰與 auth_tag 產生範例工具
+    - `docs/agent_personas/nectar.persona.md`、`comb.persona.md`、`royal.persona.md`：投資部三位特工 Persona 定義
+    - `skills/investment-research/SKILL.md`、`market_data_fetcher.py`、`test_market_data_fetcher.py`：投研資料抓取技能與單元測試
+    - `../buzz-obsidian/wiki/investments/INDEX.md`：Obsidian 投資研究專區總目錄
+  - **修改 (Modified)**：
+    - `crates/buzz-agent/src/models/registry.rs`：補齊 Wax、Nectar、Comb、Royal 降級鏈與單元測試
+    - `crates/buzz-agent/src/bin/publish_agents.rs`：支援透過 `BUZZ_PRIVATE_KEY` / `key.txt` 讀取私鑰發布 Relay 事件
+    - `docs/GLOBAL_AGENT_PROMPT.md`、`docs/agent_personas/fizz.persona.md`、`docs/agent_personas/wax.persona.md`：擴編協作條款與投資部作業邊界
+    - `scripts/01_collect_signals.py`、`PLANS/daily_evolution/daily_evolution.py`（含 `.buzz` 同步副本）：頻道 UUID 對齊與特工名稱映射
+    - `data/agents_runtime.json`、`dashboard/src/stores/agent.ts`：加入 Nectar、Comb、Royal 運行態與介面註冊
+    - `skills/INDEX.md`、`skills/manifest.json`：註冊 `investment-research` 技能
+    - `tools/` 與 `C:\私人\tools\` 雙副本（`update_prompts.mjs`、`openrouter_key_manager.mjs`、`test_agent_pairing.py`、`cleanup_agents.py`、`fizz_dm_scheduler.mjs`）
+    - `%APPDATA%\xyz.block.buzz.app\agents\managed-agents.json` & `teams.json`：18 筆定義/實例與 Welcome Team 更新
+    - `README.md`、[`../重大升級計劃書.md`](../重大升級計劃書.md)、[`../block-buzz.md`](../block-buzz.md)：記錄 Phase 87 升級實作與驗收報告
+
+### [Phase 88] 特工 @ 提及標籤吞噬與無法喚醒之系統級根治 (2026-11-23)
+- **詞法前綴判定寬容化與推播層顯式 Mention 雙重根治**：
+  - **根本原因排查**：
+    1. `crates/buzz-sdk/src/mentions.rs` 中的 `preceded` 判定原僅允許 `is_ascii_whitespace()`，當特工在對話中使用 Markdown 粗體（如 `**@Pollen**`）或中文標點（如 `第 1 棒：@Pollen`）時，前置字元判定為 false，導致所有帶格式或中文的提及標籤遭到 100% 詞法誤殺與吞噬。
+    2. `crates/buzz-agent/src/agent.rs` 的 `try_auto_publish_fallback` 推播腳本調用 `buzz messages send` 時未傳入 `--mention` 參數，導致發給 Relay 的事件缺失目標特工的 `["p", "<pubkey>"]` tag，目標特工守護進程無法被喚醒。
+  - **核心實作落地**：
+    1. **第一層（SDK 詞法邊界寬容修復）**：
+       - 於 `crates/buzz-sdk/src/mentions.rs` 引入 `is_mention_prefix_boundary`，全面支援 Markdown 標記（`*`, `_`, `~`, `` ` ``）、括號引號與中文全形標點（`：`、`，`、`、`、`！`、`（`、`【` 等），並在 `is_word_boundary` 中補齊閉合 Markdown 與中文標點支援。
+       - 於 `mentions.rs` 新增單元測試 `markdown_bold_and_chinese_punctuation_mentions_extracted`，覆蓋粗體與全形標點提及場景（57/57 測試全數通過）。
+    2. **第二層（特工推播顯式對齊）**：
+       - 在 `crates/buzz-agent/src/agent.rs` 的 `try_auto_publish_fallback` 生成之發布腳本中，預置 9 位特工公鑰對應表（Fizz, Honey, Pollen, Honey2, Sentry, Wax, Nectar, Comb, Royal），發布前自動正則掃描 `@AgentName` 並強制追加 `--mention <pubkey>`，確保事件 tags 必帶目標特工公鑰。
+    3. **編譯部署與實機喚醒驗收**：
+       - 完成 `buzz.exe` (14.2 MB) 與 `buzz-agent.exe` (20.3 MB) 的 Release 編譯，原地熱替換部署至 `%LOCALAPPDATA%\Buzz\`。
+       - 於 Thread `7e2e376d...` 發布正式喚醒事件（`c55cd6f897bc1d0d0eca6f947f85ce2d4ea239c34e0d002fa5e985090a06e694`），驗證底層 tags 正確包含 `["p", "6f38f58d9163..."]`，成功喚醒 Pollen 接手 7 項技能實作。
+- **檔案清單 (File Inventory)**：
+  - **修改 (Modified)**：
+    - `crates/buzz-sdk/src/mentions.rs`：放寬前綴與後綴詞法邊界判定，新增單元測試
+    - `crates/buzz-agent/src/agent.rs`：`try_auto_publish_fallback` 注入特工公鑰對應表與自動 `--mention` 參數合成
+    - `%LOCALAPPDATA%\Buzz\buzz.exe`、`%LOCALAPPDATA%\Buzz\buzz-agent.exe`：原地熱替換更新
+    - `README.md`、[`../block-buzz.md`](../block-buzz.md)：記錄 Phase 88 系統級根治實作與驗收報告
+
 ---
 
 <p align="center">

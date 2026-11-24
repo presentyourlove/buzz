@@ -27,8 +27,13 @@ from typing import Optional, Dict, Any, List
 DEFAULT_TIMEOUT_SECONDS: int = 300
 DEFAULT_MAX_TOKENS: int = 4096
 DEFAULT_TEMPERATURE: float = 0.2
-REPO_ROOT: Path = Path("c:/私人/ai agent/buzz").resolve()
-MANAGED_AGENTS_PATH: Path = Path(os.path.expandvars(r"%APPDATA%\xyz.block.buzz.app\agents\managed-agents.json"))
+_IS_WIN = os.name == "nt"
+REPO_ROOT: Path = Path(os.environ.get("BUZZ_ROOT") or ("c:/私人/ai agent/buzz" if _IS_WIN else "/opt/buzz")).resolve()
+_APPDATA_AGENTS = os.environ.get("BUZZ_APPDATA_DIR") or (
+    os.path.expandvars(r"%APPDATA%\xyz.block.buzz.app")
+    if _IS_WIN else str(Path.home() / ".config" / "buzz-agents")
+)
+MANAGED_AGENTS_PATH: Path = Path(_APPDATA_AGENTS) / "agents" / "managed-agents.json"
 DEFAULT_SANDBOX_BASE: Path = REPO_ROOT / ".scratch" / "subagents"
 
 

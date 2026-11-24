@@ -132,13 +132,14 @@ class SkillSynthesizer:
         self.work_logs_dir = self.workspace_root / "WORK_LOGS"
         self.plans_dir = self.workspace_root / "PLANS"
         self.candidates_dir = self.plans_dir / "SKILL_CANDIDATES"
-        self.user_buzz_work_logs = Path(r"C:\Users\user\.buzz\WORK_LOGS")
+        is_win = os.name == "nt"
+        self.user_buzz_work_logs = Path(r"C:\Users\user\.buzz\WORK_LOGS") if is_win else (Path.home() / ".buzz" / "WORK_LOGS")
 
         if obsidian_vault_path:
             self.obsidian_root = Path(obsidian_vault_path)
             self.obsidian_digest_dir = self.obsidian_root / "wiki" / "02-Conversation-Digest"
         else:
-            self.obsidian_root = Path(r"C:\私人\ai agent\buzz-obsidian")
+            self.obsidian_root = Path(os.environ.get("OBSIDIAN_ROOT") or (r"C:\私人\ai agent\buzz-obsidian" if is_win else "/opt/buzz-obsidian"))
             wiki_digest = self.obsidian_root / "wiki" / "02-Conversation-Digest"
             legacy_digest = self.obsidian_root / "02-Conversation-Digest"
             self.obsidian_digest_dir = wiki_digest if wiki_digest.exists() else legacy_digest

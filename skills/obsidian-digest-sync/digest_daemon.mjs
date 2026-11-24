@@ -153,12 +153,15 @@ export function createDaemon(config = {}) {
  * CLI 入口點 - 直接執行時啟動 Daemon
  */
 async function main() {
+  const isWin = process.platform === 'win32';
+  const os = await import('node:os');
+  const path = await import('node:path');
   const config = {
     channel_id: process.env.BUZZ_DIGEST_SYNC_CHANNEL || '5ca019f6-1a27-592a-b015-4baf0eb33572',
-    vault_path: process.env.BUZZ_OBSIDIAN_VAULT_PATH || 'c:/私人/ai agent/buzz-obsidian',
+    vault_path: process.env.BUZZ_OBSIDIAN_VAULT_PATH || process.env.OBSIDIAN_ROOT || (isWin ? 'c:/私人/ai agent/buzz-obsidian' : '/opt/buzz-obsidian'),
     output_dir: process.env.BUZZ_DIGEST_OUTPUT_DIR || 'wiki/02-Conversation-Digest',
     sync_command: process.env.BUZZ_SYNC_OBSIDIAN_CMD || 'node PLANS/sync_obsidian/main.mjs',
-    working_dir: process.env.BUZZ_SYNC_WORKING_DIR || '/c/Users/user/.buzz'
+    working_dir: process.env.BUZZ_SYNC_WORKING_DIR || (isWin ? 'C:/Users/user/.buzz' : path.join(os.homedir(), '.buzz'))
   };
   
   // 檢查是否為測試模式 (短週期 cron)

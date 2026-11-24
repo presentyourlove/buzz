@@ -1,0 +1,35 @@
+[Unit]
+Description=Buzz AI 9-Agent Fleet & Unified Daemons (GCP e2-micro 1GB RAM Optimized)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/opt/buzz
+
+# 記憶體硬保護：確保即使出現異常尖峰也不會拖垮整個 Linux 核心導致 SSH 失聯
+MemoryHigh=750M
+MemoryMax=900M
+OOMScoreAdjust=200
+
+Environment="PYTHONUNBUFFERED=1"
+Environment="BUZZ_ROOT=/opt/buzz"
+Environment="OBSIDIAN_ROOT=/opt/buzz-obsidian"
+Environment="BUZZ_DISABLE_BROWSER_POOL=1"
+Environment="CARGO_BUILD_JOBS=1"
+Environment="PATH=/usr/local/bin:/usr/bin:/bin:/home/ubuntu/.local/bin"
+
+ExecStart=/usr/bin/python3 /opt/buzz/deploy/gcp-e2-micro/gcp_buzz_fleet_supervisor.py
+Restart=always
+RestartSec=5
+StartLimitIntervalSec=120
+StartLimitBurst=10
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=buzz-gcp-fleet
+
+[Install]
+WantedBy=multi-user.target

@@ -37,16 +37,21 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 TAVILY_URL = "https://api.tavily.com/search"
 GITHUB_SEARCH_URL = "https://api.github.com/search/repositories"
 
+_IS_WIN = os.name == "nt"
 USER_HOME = os.path.expanduser("~")
-APPDATA_ROAMING = os.environ.get("APPDATA", os.path.join(USER_HOME, "AppData", "Roaming"))
+APPDATA_ROAMING = os.environ.get("BUZZ_APPDATA_DIR") or (
+    os.environ.get("APPDATA", os.path.join(USER_HOME, "AppData", "Roaming"))
+    if _IS_WIN else os.path.join(USER_HOME, ".config", "buzz-agents")
+)
 APPDATA_LOCAL = os.environ.get("LOCALAPPDATA", os.path.join(USER_HOME, "AppData", "Local"))
 
 BASE_BUZZ_DIR = os.environ.get("BUZZ_HOME", os.path.join(USER_HOME, ".buzz"))
 REPORTS_DIR = os.path.join(BASE_BUZZ_DIR, "PLANS", "REPORTS")
 DEFAULT_DB_PATH = os.path.join(BASE_BUZZ_DIR, "tech_research_history.db")
-MANAGED_AGENTS_PATH = os.path.join(APPDATA_ROAMING, "xyz.block.buzz.app", "agents", "managed-agents.json")
-GLOBAL_CONFIG_PATH = os.path.join(APPDATA_ROAMING, "xyz.block.buzz.app", "agents", "global-agent-config.json")
-BUZZ_CLI_PATH = os.path.join(APPDATA_LOCAL, "Buzz", "buzz.exe")
+_AGENTS_SUB = os.path.join(APPDATA_ROAMING, "xyz.block.buzz.app", "agents") if (_IS_WIN and not os.environ.get("BUZZ_APPDATA_DIR")) else os.path.join(APPDATA_ROAMING, "agents")
+MANAGED_AGENTS_PATH = os.path.join(_AGENTS_SUB, "managed-agents.json")
+GLOBAL_CONFIG_PATH = os.path.join(_AGENTS_SUB, "global-agent-config.json")
+BUZZ_CLI_PATH = os.environ.get("BUZZ_CLI_PATH") or (os.path.join(APPDATA_LOCAL, "Buzz", "buzz.exe") if _IS_WIN else "/usr/local/bin/buzz")
 DEFAULT_RELAY_URL = "wss://presentyourlove.communities.buzz.xyz"
 USER_PUBKEY = "2d29f28fd5106795c630120d7e5b062bc4f5caa8057b4a6a374b7468cdc5de8e"
 USER_DM_CHANNEL = "af946a63-dd43-4050-baea-65140d47fc42"

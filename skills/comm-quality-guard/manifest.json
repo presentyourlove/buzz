@@ -1,0 +1,16 @@
+{
+  "name": "comm-quality-guard",
+  "version": "1.0.0",
+  "description": "角括號/特殊標點清理，防食字與標籤吞噬",
+  "language": "python",
+  "entry_point": "validator.py",
+  "functions": [
+    "sanitize_message",
+    "validate_no_angle_brackets",
+    "wrap_code_spans"
+  ],
+  "dependencies": [],
+  "tests": "test_validator.py",
+  "author": "Pollen",
+  "tags": ["communication", "quality", "sanitization"]
+}

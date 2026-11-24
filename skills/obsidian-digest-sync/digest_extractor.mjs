@@ -3,7 +3,10 @@
  */
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+
+const IS_WIN = process.platform === 'win32';
 
 export class DigestExtractor {
   constructor(config = {}) {
@@ -22,8 +25,8 @@ export class DigestExtractor {
     if (this.apiKey && this.baseUrl && this.model) return;
 
     try {
-      const appData = process.env.APPDATA || (process.platform === 'win32' ? 'C:/Users/user/AppData/Roaming' : '');
-      const globalConfigPath = path.join(appData, 'xyz.block.buzz.app', 'agents', 'global-agent-config.json');
+      const agentsRoot = process.env.BUZZ_APPDATA_DIR || (IS_WIN ? path.join(process.env.APPDATA || 'C:/Users/user/AppData/Roaming', 'xyz.block.buzz.app') : path.join(os.homedir(), '.config/buzz-agents'));
+      const globalConfigPath = path.join(agentsRoot, 'agents', 'global-agent-config.json');
       if (fs.existsSync(globalConfigPath)) {
         const globalCfg = JSON.parse(fs.readFileSync(globalConfigPath, 'utf8'));
         const envVars = globalCfg.env_vars || {};

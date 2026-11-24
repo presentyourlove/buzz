@@ -10,6 +10,7 @@
  */
 
 import path from 'node:path';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { DigestSync } from './digest_sync.mjs';
 import { ObsidianDigestSync as LegacyObsidianDigestSync } from './main_legacy.js';
@@ -35,12 +36,13 @@ export class ObsidianDigestSync extends LegacyObsidianDigestSync {
 // CLI 入口
 async function main() {
   const args = process.argv.slice(2);
+  const isWin = process.platform === 'win32';
   const config = {
     channel_id: process.env.BUZZ_DIGEST_SYNC_CHANNEL || '5ca019f6-1a27-592a-b015-4baf0eb33572',
-    vault_path: process.env.BUZZ_OBSIDIAN_VAULT_PATH || 'C:/私人/ai agent/buzz-obsidian',
+    vault_path: process.env.BUZZ_OBSIDIAN_VAULT_PATH || process.env.OBSIDIAN_ROOT || (isWin ? 'C:/私人/ai agent/buzz-obsidian' : '/opt/buzz-obsidian'),
     output_dir: process.env.BUZZ_DIGEST_OUTPUT_DIR || 'wiki/02-Conversation-Digest',
     sync_command: process.env.BUZZ_SYNC_OBSIDIAN_CMD || 'node PLANS/sync_obsidian/main.mjs',
-    working_dir: process.env.BUZZ_SYNC_WORKING_DIR || 'C:/Users/user/.buzz'
+    working_dir: process.env.BUZZ_SYNC_WORKING_DIR || (isWin ? 'C:/Users/user/.buzz' : path.join(os.homedir(), '.buzz'))
   };
 
   const digestSync = new DigestSync(config);

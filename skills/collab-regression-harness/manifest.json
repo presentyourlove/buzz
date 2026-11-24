@@ -1,0 +1,27 @@
+{
+  "name": "collab-regression-harness",
+  "version": "1.0.0",
+  "description": "協作回歸測試 Harness - 用於驗證多智能體協作流程的自動化測試框架",
+  "author": "Pollen",
+  "license": "MIT",
+  "entry_point": "harness.py",
+  "capabilities": [
+    "workflow-simulation",
+    "regression-testing",
+    "multi-agent-coordination",
+    "state-verification"
+  ],
+  "dependencies": {
+    "python": ">=3.10",
+    "pytest": ">=7.0",
+    "pytest-asyncio": ">=0.21"
+  },
+  "config_schema": {
+    "type": "object",
+    "properties": {
+      "test_timeout": {"type": "integer", "default": 300},
+      "parallel_workers": {"type": "integer", "default": 4},
+      "retry_attempts": {"type": "integer", "default": 3}
+    }
+  }
+}

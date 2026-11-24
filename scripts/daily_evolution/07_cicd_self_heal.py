@@ -15,8 +15,9 @@ import argparse
 from pathlib import Path
 from datetime import datetime, timezone
 
-REPO_ROOT = Path(r"C:\私人\ai agent\buzz")
-OUTBOX_DIR = Path(os.path.expandvars(r"%USERPROFILE%\.buzz\OUTBOX"))
+_IS_WIN = os.name == "nt"
+REPO_ROOT = Path(os.environ.get("BUZZ_ROOT") or (r"C:\私人\ai agent\buzz" if _IS_WIN else "/opt/buzz"))
+OUTBOX_DIR = Path(os.path.expandvars(r"%USERPROFILE%\.buzz\OUTBOX")) if _IS_WIN else (Path.home() / ".buzz" / "OUTBOX")
 
 def run_self_heal_check():
     OUTBOX_DIR.mkdir(parents=True, exist_ok=True)

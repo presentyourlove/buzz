@@ -11,9 +11,7 @@
     "markdown-template-rendering",
     "tag-based-organization"
   ],
-  "dependencies": {
-    "yaml": "^2.3.0"
-  },
+  
   "config_schema": {
     "vault_path": {
       "type": "string",

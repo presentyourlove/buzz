@@ -120,7 +120,10 @@ pub fn extract_at_mentions_with_known(content: &str, known_names: &[&str]) -> Ve
     let mut seen = HashSet::new();
 
     for (i, _) in content.match_indices('@') {
-        let preceded = i == 0 || content.as_bytes()[i - 1].is_ascii_whitespace();
+        let preceded = match content[..i].chars().next_back() {
+            None => true,
+            Some(prev_char) => is_mention_prefix_boundary(prev_char),
+        };
         if !preceded {
             continue;
         }
@@ -151,9 +154,90 @@ pub fn extract_at_mentions_with_known(content: &str, known_names: &[&str]) -> Ve
     names
 }
 
+fn is_mention_prefix_boundary(c: char) -> bool {
+    c.is_whitespace()
+        || matches!(
+            c,
+            '*' | '_'
+                | '~'
+                | '`'
+                | '('
+                | ')'
+                | '['
+                | ']'
+                | '{'
+                | '}'
+                | '<'
+                | '>'
+                | '"'
+                | '\''
+                | ':'
+                | ','
+                | ';'
+                | '!'
+                | '?'
+                | '-'
+                | '/'
+                | '\\'
+                | '|'
+                // 中文與全形標點符號
+                | '：'
+                | '，'
+                | '、'
+                | '。'
+                | '！'
+                | '？'
+                | '；'
+                | '（'
+                | '）'
+                | '【'
+                | '】'
+                | '「'
+                | '」'
+                | '『'
+                | '』'
+                | '《'
+                | '》'
+                | '〈'
+                | '〉'
+                | '—'
+        )
+}
+
 fn is_word_boundary(s: &str) -> bool {
     s.chars().next().is_none_or(|c| {
-        c.is_ascii_whitespace() || matches!(c, ',' | ';' | '.' | '!' | '?' | ':' | ')' | ']' | '}')
+        c.is_whitespace()
+            || matches!(
+                c,
+                ',' | ';'
+                    | '.'
+                    | '!'
+                    | '?'
+                    | ':'
+                    | ')'
+                    | ']'
+                    | '}'
+                    | '*'
+                    | '_'
+                    | '~'
+                    | '`'
+                    | '"'
+                    | '\''
+                    // 中文標點與閉括號
+                    | '：'
+                    | '，'
+                    | '、'
+                    | '。'
+                    | '！'
+                    | '？'
+                    | '；'
+                    | '）'
+                    | '】'
+                    | '」'
+                    | '』'
+                    | '》'
+                    | '〉'
+            )
     })
 }
 
@@ -496,6 +580,25 @@ mod tests {
         let result =
             extract_at_mentions_with_known("thanks @Will Pfleger, great work", &["Will Pfleger"]);
         assert_eq!(result, vec!["will pfleger"]);
+    }
+
+    #[test]
+    fn markdown_bold_and_chinese_punctuation_mentions_extracted() {
+        // Markdown bold **@Pollen**
+        let r1 = extract_at_mentions_with_known("**@Pollen 請接棒開工！**", &["Pollen"]);
+        assert_eq!(r1, vec!["pollen"]);
+
+        // Markdown bold without known list (single word fallback)
+        let r2 = extract_at_mentions_with_known("**@Pollen**", &[]);
+        assert_eq!(r2, vec!["pollen"]);
+
+        // Chinese fullwidth colon prefix
+        let r3 = extract_at_mentions_with_known("第 1 棒：@Pollen 開始", &["Pollen"]);
+        assert_eq!(r3, vec!["pollen"]);
+
+        // Chinese brackets
+        let r4 = extract_at_mentions_with_known("指派【@Wax】歸檔", &["Wax"]);
+        assert_eq!(r4, vec!["wax"]);
     }
 
     #[test]

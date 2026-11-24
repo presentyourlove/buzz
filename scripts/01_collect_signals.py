@@ -27,12 +27,13 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
-# 專案根目錄
-REPO_ROOT = Path("c:/私人/ai agent/buzz").resolve()
-BUZZ_HOME = Path("C:/Users/user/.buzz").resolve()
+# 專案根目錄（支援 Windows / Linux 跨平台自適應）
+_IS_WIN = os.name == "nt"
+REPO_ROOT = Path(os.environ.get("BUZZ_ROOT") or ("c:/私人/ai agent/buzz" if _IS_WIN else "/opt/buzz")).resolve()
+BUZZ_HOME = (Path("C:/Users/user/.buzz") if _IS_WIN else Path.home() / ".buzz").resolve()
 OUTBOX_DIR = BUZZ_HOME / "OUTBOX"
 LOGS_DIR = BUZZ_HOME / "LOGS"
-OBSIDIAN_VAULT = Path("D:/ObsidianVault")
+OBSIDIAN_VAULT = Path(os.environ.get("OBSIDIAN_ROOT") or ("C:/私人/ai agent/buzz-obsidian" if _IS_WIN else "/opt/buzz-obsidian"))
 
 # GitHub Actions 相關
 GHA_WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
@@ -149,7 +150,7 @@ def collect_nostr_signals(since_iso: str, dry_run: bool) -> list[Signal]:
                 continue
             
             result = subprocess.run(
-                ["buzz", "messages", "get", "--channel", "general", "--since", since_iso, "--kind", "1"],
+                ["buzz", "messages", "get", "--channel", "5ca019f6-1a27-592a-b015-4baf0eb33572", "--since", since_iso, "--kind", "1"],
                 capture_output=True, text=True, timeout=30
             )
             

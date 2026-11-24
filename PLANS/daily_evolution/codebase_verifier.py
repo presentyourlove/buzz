@@ -20,16 +20,19 @@ from typing import Dict, List, Any, Optional, Tuple
 
 class CodebaseVerifier:
     def __init__(self, buzz_repo_root: Optional[str] = None):
+        is_win = os.name == "nt"
         if buzz_repo_root:
             self.buzz_repo = Path(buzz_repo_root)
         else:
-            self.buzz_repo = Path(r"C:\私人\ai agent\buzz")
+            self.buzz_repo = Path(os.environ.get("BUZZ_ROOT") or (r"C:\私人\ai agent\buzz" if is_win else "/opt/buzz"))
 
-        self.skills_dir = Path(r"C:\私人\skills")
-        self.buzz_skills_dir = Path(os.path.expandvars(r"%USERPROFILE%\.buzz\skills"))
-        self.managed_agents_path = Path(
-            os.path.expandvars(r"%APPDATA%\xyz.block.buzz.app\agents\managed-agents.json")
+        self.skills_dir = Path(r"C:\私人\skills") if is_win else (self.buzz_repo / "skills")
+        self.buzz_skills_dir = Path(os.path.expandvars(r"%USERPROFILE%\.buzz\skills")) if is_win else (Path.home() / ".buzz/skills")
+        appdata_base = os.environ.get("BUZZ_APPDATA_DIR") or (
+            os.path.expandvars(r"%APPDATA%\xyz.block.buzz.app")
+            if is_win else str(Path.home() / ".config/buzz-agents")
         )
+        self.managed_agents_path = Path(appdata_base) / "agents" / "managed-agents.json"
         self._cargo_health_cache: Optional[Dict[str, Any]] = None
 
         # 預先定義已驗收的核心模組與其符號特徵

@@ -12,9 +12,7 @@
     "auto-recovery",
     "alerting"
   ],
-  "dependencies": {
-    "yaml": "^2.3.0"
-  },
+  
   "config_schema": {
     "check_interval_ms": {
       "type": "integer",

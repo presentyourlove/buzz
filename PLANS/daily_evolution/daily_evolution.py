@@ -36,15 +36,16 @@ TZ_TAIPEI = timezone(timedelta(hours=8))
 
 DEFAULT_AUTH_TAG = '["auth","2d29f28fd5106795c630120d7e5b062bc4f5caa8057b4a6a374b7468cdc5de8e","","6f67f68423fe1877d312046cc63cf0106b7f31f284eb51d586dc036a235aeb8433d159d97c37e2b927b40fdc68eff0e1071fdaf56c497494d1779a8bc7fc6118"]'
 
+_IS_WIN = os.name == "nt"
+_APPDATA_BASE = os.environ.get("BUZZ_APPDATA_DIR") or (
+    os.path.expandvars(r"%APPDATA%\xyz.block.buzz.app")
+    if _IS_WIN else str(Path.home() / ".config/buzz-agents")
+)
 USER_DM_CHANNEL = "af946a63-dd43-4050-baea-65140d47fc42"
 ENGINEERING_CHANNEL = "5ca019f6-1a27-592a-b015-4baf0eb33572"
-OBSIDIAN_ROOT = Path(r"C:\私人\ai agent\buzz-obsidian")
-MANAGED_AGENTS_PATH = Path(
-    os.path.expandvars(r"%APPDATA%\xyz.block.buzz.app\agents\managed-agents.json")
-)
-GLOBAL_AGENT_CONFIG_PATH = Path(
-    os.path.expandvars(r"%APPDATA%\xyz.block.buzz.app\agents\global-agent-config.json")
-)
+OBSIDIAN_ROOT = Path(os.environ.get("OBSIDIAN_ROOT") or (r"C:\私人\ai agent\buzz-obsidian" if _IS_WIN else "/opt/buzz-obsidian"))
+MANAGED_AGENTS_PATH = Path(_APPDATA_BASE) / "agents" / "managed-agents.json"
+GLOBAL_AGENT_CONFIG_PATH = Path(_APPDATA_BASE) / "agents" / "global-agent-config.json"
 
 AGENT_NAME_MAP = {
     "2d29f28fd5106795": "主理人",
@@ -54,6 +55,9 @@ AGENT_NAME_MAP = {
     "6f38f58d91639441": "Pollen",
     "8b28b7c24424342d": "Sentry",
     "60f596b66f0ac019": "Wax",
+    "f18cfe52bc0254d1": "Nectar",
+    "635680275ad8a09c": "Comb",
+    "fbe8ab04e221b355": "Royal",
 }
 
 OFF_TOPIC_KEYWORDS = [
@@ -448,8 +452,8 @@ class DailyEvolution:
         """抓取近期代碼提交歷史 (Git commits)"""
         commits: List[str] = []
         repos = [
-            Path(r"C:\私人\ai agent\buzz"),
-            Path(r"C:\私人\ai agent\buzz-obsidian"),
+            Path(os.environ.get("BUZZ_ROOT") or (r"C:\私人\ai agent\buzz" if _IS_WIN else "/opt/buzz")),
+            OBSIDIAN_ROOT,
         ]
         for repo in repos:
             if repo.exists() and (repo / ".git").exists():
@@ -1049,7 +1053,8 @@ version: "3.0"
                 print(f"   ⚠️ 同步至 Obsidian 失敗 (非致命): {e}")
 
             try:
-                wax_log = Path(r"C:\Users\user\.buzz\PLANS\WAX_BROADCAST_LOG.md")
+                _buzz_home = Path(r"C:\Users\user\.buzz") if _IS_WIN else (Path.home() / ".buzz")
+                wax_log = _buzz_home / "PLANS" / "WAX_BROADCAST_LOG.md"
                 wax_log.parent.mkdir(parents=True, exist_ok=True)
                 with open(wax_log, "a", encoding="utf-8") as f:
                     f.write(

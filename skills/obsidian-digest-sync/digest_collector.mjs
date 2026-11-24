@@ -5,14 +5,19 @@
 
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+
+const IS_WIN = process.platform === 'win32';
 
 export class DigestCollector {
   constructor(config = {}) {
     this.channelId = config.channel_id || '5ca019f6-1a27-592a-b015-4baf0eb33572';
-    const rawWorkingDir = config.working_dir || 'C:/Users/user/.buzz';
+    const defaultWorkingDir = process.env.BUZZ_SYNC_WORKING_DIR || (IS_WIN ? 'C:/Users/user/.buzz' : path.join(os.homedir(), '.buzz'));
+    const defaultCliPath = process.env.BUZZ_CLI_PATH || (IS_WIN ? 'C:/Users/user/AppData/Local/Buzz/buzz.exe' : '/usr/local/bin/buzz');
+    const rawWorkingDir = config.working_dir || defaultWorkingDir;
     this.workingDir = this._normalizePath(rawWorkingDir);
-    this.buzzCliPath = this._normalizePath(config.buzz_cli_path || 'C:/Users/user/AppData/Local/Buzz/buzz.exe');
+    this.buzzCliPath = this._normalizePath(config.buzz_cli_path || defaultCliPath);
     this.relayUrl = config.relay_url || process.env.BUZZ_RELAY_URL || 'https://presentyourlove.communities.buzz.xyz';
     this.privateKey = config.private_key || process.env.BUZZ_PRIVATE_KEY;
     this.authTag = config.auth_tag || process.env.BUZZ_AUTH_TAG;
@@ -41,8 +46,8 @@ export class DigestCollector {
     let authTag = this.authTag;
 
     try {
-      const appData = process.env.APPDATA || (process.platform === 'win32' ? 'C:/Users/user/AppData/Roaming' : '');
-      const configPath = path.join(appData, 'xyz.block.buzz.app', 'agents', 'managed-agents.json');
+      const agentsRoot = process.env.BUZZ_APPDATA_DIR || (IS_WIN ? path.join(process.env.APPDATA || 'C:/Users/user/AppData/Roaming', 'xyz.block.buzz.app') : path.join(os.homedir(), '.config/buzz-agents'));
+      const configPath = path.join(agentsRoot, 'agents', 'managed-agents.json');
       if (fs.existsSync(configPath)) {
         const agents = JSON.parse(fs.readFileSync(configPath, 'utf8'));
         // 優先尋找 Pollen，否則取第一個具備 nsec 的 agent

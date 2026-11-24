@@ -1,0 +1,79 @@
+{
+  "name": "zero-defect-release-gate",
+  "version": "1.0.0",
+  "description": "零缺陷發版閘門技能 - 在 triple-gate 之上新增第 4 道門檻，強制全項質量檢查、失敗自動熔斷回滾、基準化性能/體積守護",
+  "author": "Pollen",
+  "license": "MIT",
+  "entry_point": "gate.py",
+  "category": "release-engineering",
+  "tags": ["release-gate", "quality-gate", "ci-cd", "zero-defect", "triple-gate"],
+  "requires": [
+    "python>=3.10",
+    "aiohttp",
+    "pyyaml",
+    "prometheus-client",
+    "tomli"
+  ],
+  "interfaces": {
+    "run_gate": {
+      "description": "執行零缺陷發版閘門檢查",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "commit_sha": {"type": "string", "description": "觸發提交的 Git SHA"},
+          "config_path": {"type": "string", "description": "TOML 配置檔路徑"},
+          "benchmarks_path": {"type": "string", "description": "基準檔案路徑 (release-benchmarks.json)"},
+          "dry_run": {"type": "boolean", "description": "試運行模式，不觸發回滾", "default": false}
+        },
+        "required": ["commit_sha"]
+      },
+      "returns": {
+        "type": "object",
+        "properties": {
+          "overall_status": {"type": "string", "enum": ["PASS", "FAIL", "WARN"]},
+          "gates": {"type": "array"},
+          "metrics": {"type": "object"},
+          "rollback_branch": {"type": "string"},
+          "nostr_alert": {"type": "object"}
+        }
+      }
+    },
+    "update_benchmarks": {
+      "description": "基準自動更新 - 連續 5 次綠建且指標改善時更新 release-benchmarks.json",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "benchmarks_path": {"type": "string"},
+          "current_metrics": {"type": "object"}
+        },
+        "required": ["benchmarks_path", "current_metrics"]
+      },
+      "returns": {
+        "type": "object",
+        "properties": {
+          "updated": {"type": "boolean"},
+          "new_benchmarks": {"type": "object"}
+        }
+      }
+    },
+    "override_gate": {
+      "description": "擁者簽名覆蓋閘門 (需擁者簽名方可生效)",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "gate_name": {"type": "string"},
+          "owner_signature": {"type": "string"},
+          "reason": {"type": "string"}
+        },
+        "required": ["gate_name", "owner_signature", "reason"]
+      },
+      "returns": {
+        "type": "object",
+        "properties": {
+          "overridden": {"type": "boolean"},
+          "override_id": {"type": "string"}
+        }
+      }
+    }
+  }
+}
