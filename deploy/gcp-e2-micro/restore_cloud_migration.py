@@ -18,8 +18,10 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tarfile
+import urllib.parse
 from pathlib import Path
 
 
@@ -136,7 +138,66 @@ def main():
     print(f"✅ 已成功還原 {restored} 個檔案至雲端目錄。")
     normalize_agent_configs(agents_dir, home_dir, buzz_root, obsidian_root)
     normalize_markdown_docs(home_dir, buzz_root, obsidian_root)
+    setup_obsidian_git_remote(buzz_root, obsidian_root, home_dir)
     print("🎉 雲端記憶庫、金鑰與特工配置還原完畢！")
+
+
+def setup_obsidian_git_remote(buzz_root: str, obsidian_root: str, home_dir: str):
+    """設定 GCP 端 /opt/buzz-obsidian 的 GitHub 遠端倉庫與免密碼 Push 憑證，實現 GCP -> GitHub 自動備份"""
+    cred_json_path = Path(buzz_root) / ".git_github_credentials.json"
+    obsidian_path = Path(obsidian_root)
+    remote_url = "https://github.com/presentyourlove/buzz-obsidian.git"
+
+    if cred_json_path.exists():
+        try:
+            cred = json.loads(cred_json_path.read_text(encoding="utf-8"))
+            remote_url = cred.get("obsidian_remote_url") or remote_url
+            username = cred.get("username", "").strip()
+            password = cred.get("password", "").strip()
+            if username and password:
+                enc_user = urllib.parse.quote(username, safe="")
+                enc_pass = urllib.parse.quote(password, safe="")
+                git_creds_file = Path(home_dir) / ".git-credentials"
+                cred_line = f"https://{enc_user}:{enc_pass}@github.com"
+                existing_lines = []
+                if git_creds_file.exists():
+                    existing_lines = [
+                        l for l in git_creds_file.read_text(encoding="utf-8", errors="ignore").splitlines()
+                        if l.strip() and "@github.com" not in l
+                    ]
+                existing_lines.append(cred_line)
+                git_creds_file.write_text("\n".join(existing_lines) + "\n", encoding="utf-8")
+                os.chmod(git_creds_file, 0o600)
+                subprocess.run(["git", "config", "--global", "credential.helper", "store"], check=False)
+                print("✅ 已安全寫入 GCP GitHub 備份憑證至 ~/.git-credentials (權限 600)")
+        except Exception as e:
+            print(f"⚠️ 設定 GitHub 憑證時發生異常: {e}")
+        finally:
+            try:
+                cred_json_path.unlink()
+            except Exception:
+                pass
+
+    if obsidian_path.exists():
+        git_dir = obsidian_path / ".git"
+        if not git_dir.exists():
+            subprocess.run(["git", "-C", str(obsidian_path), "init", "-b", "main"], check=False)
+        subprocess.run(["git", "-C", str(obsidian_path), "config", "user.name", "Buzz GCP Wax Agent"], check=False)
+        subprocess.run(["git", "-C", str(obsidian_path), "config", "user.email", "wax-gcp@buzz.local"], check=False)
+        remotes = subprocess.run(["git", "-C", str(obsidian_path), "remote"], capture_output=True, text=True).stdout.splitlines()
+        if "origin" in remotes:
+            subprocess.run(["git", "-C", str(obsidian_path), "remote", "set-url", "origin", remote_url], check=False)
+        else:
+            subprocess.run(["git", "-C", str(obsidian_path), "remote", "add", "origin", remote_url], check=False)
+
+        # 嘗試拉取遠端歷史游標並對齊，使後續 GCP sync_obsidian 可直接 fast-forward push
+        fetch_res = subprocess.run(["git", "-C", str(obsidian_path), "fetch", "origin", "main"], capture_output=True, text=True)
+        if fetch_res.returncode == 0:
+            subprocess.run(["git", "-C", str(obsidian_path), "reset", "--mixed", "origin/main"], check=False)
+            subprocess.run(["git", "-C", str(obsidian_path), "branch", "--set-upstream-to=origin/main", "main"], check=False)
+            print(f"✅ 已將 {obsidian_root} 歷史游標對齊 GitHub ({remote_url})，後續每 5 分鐘將自動推送記憶！")
+        else:
+            print(f"ℹ️ 暫無法 fetch 遠端 ({fetch_res.stderr.strip()})，已保留本機 Git 遠端設定。")
 
 
 def normalize_markdown_docs(home_dir: str, buzz_root: str, obsidian_root: str):
