@@ -152,7 +152,18 @@ def build_agent_specs() -> list[dict]:
     return specs
 
 
-def spawn_managed(name: str, cmd: list[str], env: dict, cwd: Path, log_path: Path):
+def _spec_signature(spec: dict) -> tuple:
+    env = spec.get("env", {})
+    return (
+        spec.get("model", ""),
+        env.get("BUZZ_AGENT_PROVIDER", ""),
+        env.get("OPENROUTER_API_KEY", ""),
+        env.get("OPENAI_COMPAT_API_KEY", ""),
+        env.get("OPENAI_API_KEY", ""),
+    )
+
+
+def spawn_managed(name: str, cmd: list[str], env: dict, cwd: Path, log_path: Path, spec_sig: tuple = ()):
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     log_f = open(log_path, "a", encoding="utf-8", buffering=1)
     proc = subprocess.Popen(
@@ -172,6 +183,7 @@ def spawn_managed(name: str, cmd: list[str], env: dict, cwd: Path, log_path: Pat
         "log_file": log_f,
         "restarts": 0,
         "last_start": time.time(),
+        "spec_sig": spec_sig,
     }
     log(f"✅ 已啟動 [{name}] (PID={proc.pid})")
 
@@ -239,45 +251,94 @@ def main():
         )
 
     # 3. 逐一啟動 9 位特工（錯開 1.5 秒避免開機 CPU 瞬時搶佔）
+    def build_agent_cmd(spec: dict, mcp_cmd: str) -> tuple[list[str], dict]:
+        agent_env = base_env.copy()
+        agent_env.update(spec["env"])
+        cmd = [
+            BIN_ACP,
+            "--relay-url", agent_env["BUZZ_RELAY_URL"],
+            "--private-key", spec["priv_nsec"],
+            "--agent-command", BIN_AGENT,
+            "--agent-args", "",
+            "--mcp-command", mcp_cmd,
+            "--agents", "1",
+            "--subscribe", "mentions",
+            "--dedup", "queue",
+            "--session-policy", "thread",
+            "--multiple-event-handling", "steer",
+            "--permission-mode", "bypassPermissions",
+            "--respond-to", spec["respond_to"],
+        ]
+        if spec["model"]:
+            cmd.extend(["--model", spec["model"]])
+        return cmd, agent_env
+
+    mcp_cmd = resolve_mcp_command()
     if not Path(BIN_ACP).exists() or not Path(BIN_AGENT).exists():
         log(f"⚠️ 尚未安裝 Linux 版執行檔 ({BIN_ACP} / {BIN_AGENT})，目前僅維持守護引擎運行。")
     else:
-        mcp_cmd = resolve_mcp_command()
         specs = build_agent_specs()
         log(f"準備啟動 {len(specs)} 位特工 (單例按需喚醒模式 --agents 1)...")
         for spec in specs:
-            agent_env = base_env.copy()
-            agent_env.update(spec["env"])
-            cmd = [
-                BIN_ACP,
-                "--relay-url", agent_env["BUZZ_RELAY_URL"],
-                "--private-key", spec["priv_nsec"],
-                "--agent-command", BIN_AGENT,
-                "--agent-args", "",
-                "--mcp-command", mcp_cmd,
-                "--agents", "1",
-                "--subscribe", "mentions",
-                "--dedup", "queue",
-                "--session-policy", "thread",
-                "--multiple-event-handling", "steer",
-                "--permission-mode", "bypassPermissions",
-                "--respond-to", spec["respond_to"],
-            ]
-            if spec["model"]:
-                cmd.extend(["--model", spec["model"]])
+            cmd, agent_env = build_agent_cmd(spec, mcp_cmd)
             spawn_managed(
                 f"agent-{spec['name'].lower()}",
                 cmd,
                 agent_env,
                 BUZZ_ROOT,
                 LOG_DIR / f"{spec['pubkey']}__gcp.log",
+                spec_sig=_spec_signature(spec),
             )
             time.sleep(1.5)
 
-    # 4. 常駐監控與自癒迴圈
+    last_cfg_mtime = MANAGED_AGENTS_PATH.stat().st_mtime if MANAGED_AGENTS_PATH.exists() else 0.0
+
+    # 4. 常駐監控與自癒迴圈（含自動轉 Key / 模型變更熱重載閉環）
     log("🛡️ GCP e2-micro 蜂群總管已進入 24/7 常駐守護迴圈。")
     while not _stopping:
         time.sleep(10)
+        # 4a. 檢查 managed-agents.json 是否被 KeyManager 改寫（金鑰輪換 / 模型降級）
+        if Path(BIN_ACP).exists() and Path(BIN_AGENT).exists() and MANAGED_AGENTS_PATH.exists():
+            try:
+                cur_mtime = MANAGED_AGENTS_PATH.stat().st_mtime
+                if cur_mtime != last_cfg_mtime:
+                    last_cfg_mtime = cur_mtime
+                    new_specs = build_agent_specs()
+                    for spec in new_specs:
+                        agent_name = f"agent-{spec['name'].lower()}"
+                        info = _running_procs.get(agent_name)
+                        new_sig = _spec_signature(spec)
+                        if info and info.get("spec_sig") != new_sig:
+                            log(f"🔄 偵測到 [{agent_name}] 金鑰或模型配置變更，正在熱重啟套用...")
+                            old_proc = info.get("proc")
+                            if old_proc and old_proc.poll() is None:
+                                try:
+                                    os.killpg(os.getpgid(old_proc.pid), signal.SIGTERM)
+                                except Exception:
+                                    old_proc.terminate()
+                                try:
+                                    old_proc.wait(timeout=5)
+                                except Exception:
+                                    old_proc.kill()
+                            if info.get("log_file"):
+                                try:
+                                    info["log_file"].close()
+                                except Exception:
+                                    pass
+                            cmd, agent_env = build_agent_cmd(spec, mcp_cmd)
+                            spawn_managed(
+                                agent_name,
+                                cmd,
+                                agent_env,
+                                BUZZ_ROOT,
+                                LOG_DIR / f"{spec['pubkey']}__gcp.log",
+                                spec_sig=new_sig,
+                            )
+                            time.sleep(1.0)
+            except Exception as e:
+                log(f"⚠️ 檢查配置熱重載異常: {e}")
+
+        # 4b. 崩潰自動拉起
         for name, info in list(_running_procs.items()):
             proc = info["proc"]
             rc = proc.poll()
@@ -292,7 +353,14 @@ def main():
                     pass
                 time.sleep(delay)
                 if not _stopping:
-                    spawn_managed(name, info["cmd"], info["env"], info["cwd"], info["log_path"])
+                    spawn_managed(
+                        name,
+                        info["cmd"],
+                        info["env"],
+                        info["cwd"],
+                        info["log_path"],
+                        spec_sig=info.get("spec_sig", ()),
+                    )
 
 
 if __name__ == "__main__":

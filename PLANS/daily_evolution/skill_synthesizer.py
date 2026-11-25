@@ -16,6 +16,7 @@ Buzz 技能合成與經驗提煉引擎 (skill_synthesizer.py)
 - 程式風格：PEP 8、強型別標註、低複雜度、無魔術數字
 """
 
+import os
 import json
 import re
 from pathlib import Path

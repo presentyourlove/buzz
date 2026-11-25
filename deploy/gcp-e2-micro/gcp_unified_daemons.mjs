@@ -17,6 +17,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
+import { spawn } from 'node:child_process';
 
 // 標記統一守護引擎模式，避免子模組各自搶跑 CLI 分支
 globalThis.__GCP_UNIFIED_DAEMON__ = true;
@@ -122,6 +123,70 @@ async function startAll() {
   } catch (err) {
     log('OBSIDIAN', `❌ 啟動失敗: ${err.message}`);
   }
+
+  // 5. 掛載每日定時任務排程 (12:00 GitHub 研究報告 / 22:30 每日進化報告 [Asia/Taipei])
+  const PYTHON_BIN = IS_WIN ? 'python' : 'python3';
+  const DOT_BUZZ_HOME = process.env.BUZZ_HOME || path.join(os.homedir(), '.buzz');
+  let lastRadarDate = '';
+  let lastEvolutionDate = '';
+
+  function spawnScheduledScript(tag, scriptPath, args, logPath) {
+    if (!fs.existsSync(scriptPath)) {
+      log('CRON', `⚠️ [${tag}] 找不到腳本: ${scriptPath}`);
+      return;
+    }
+    try {
+      fs.mkdirSync(path.dirname(logPath), { recursive: true });
+      const outFd = fs.openSync(logPath, 'a');
+      const child = spawn(PYTHON_BIN, [scriptPath, ...args], {
+        cwd: path.dirname(scriptPath),
+        env: { ...process.env, BUZZ_ROOT, BUZZ_HOME: DOT_BUZZ_HOME },
+        detached: true,
+        stdio: ['ignore', outFd, outFd],
+        windowsHide: true,
+      });
+      child.unref();
+      fs.closeSync(outFd);
+      log('CRON', `🚀 [${tag}] 已準時背景觸發: ${scriptPath}`);
+    } catch (e) {
+      log('CRON', `❌ [${tag}] 觸發失敗: ${e.message}`);
+    }
+  }
+
+  function checkDailyCron() {
+    const now = new Date();
+    const taipeiTime = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Taipei' }));
+    const hrs = taipeiTime.getHours();
+    const mins = taipeiTime.getMinutes();
+    const y = taipeiTime.getFullYear();
+    const m = String(taipeiTime.getMonth() + 1).padStart(2, '0');
+    const d = String(taipeiTime.getDate()).padStart(2, '0');
+    const dateStr = `${y}-${m}-${d}`;
+
+    if (hrs === 12 && mins === 0 && lastRadarDate !== dateStr) {
+      lastRadarDate = dateStr;
+      spawnScheduledScript(
+        'GitHub研究報告',
+        path.join(BUZZ_ROOT, 'scripts', 'tech_researcher.py'),
+        ['--limit', '3'],
+        path.join(DOT_BUZZ_HOME, 'PLANS', 'REPORTS', 'radar_daily.log')
+      );
+    }
+
+    if (hrs === 22 && mins === 30 && lastEvolutionDate !== dateStr) {
+      lastEvolutionDate = dateStr;
+      spawnScheduledScript(
+        '每日進化報告',
+        path.join(BUZZ_ROOT, 'tools', 'daily_evolution_dm.py'),
+        [],
+        path.join(DOT_BUZZ_HOME, 'tools', 'honey2_evolution_daemon.log')
+      );
+    }
+  }
+
+  setInterval(checkDailyCron, 30 * 1000);
+  checkDailyCron();
+  log('CRON', '已掛載每日定時任務排程 (12:00 GitHub 研究報告 / 22:30 每日進化報告 [Asia/Taipei])');
 }
 
 startAll().catch((err) => {

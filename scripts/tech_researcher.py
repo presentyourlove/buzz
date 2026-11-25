@@ -101,11 +101,7 @@ def load_honey2_credentials() -> tuple[Optional[str], Optional[str]]:
         with open(MANAGED_AGENTS_PATH, "r", encoding="utf-8") as f:
             agents = json.load(f)
         for agent in agents:
-            if (
-                agent.get("name") == "Honey2"
-                and agent.get("is_active") is True
-                and agent.get("private_key_nsec")
-            ):
+            if agent.get("name") == "Honey2" and agent.get("private_key_nsec"):
                 nsec = agent.get("private_key_nsec")
                 auth_tag = agent.get("auth_tag")
                 if isinstance(auth_tag, list):
