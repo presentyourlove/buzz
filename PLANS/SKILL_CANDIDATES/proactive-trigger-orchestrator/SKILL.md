@@ -8,7 +8,7 @@ version: 1
 # 主動式事件與 Cron 觸發器編排技能
 
 > **類型**：新流程技能產出 (New Skill)  
-> **提煉來源**：Proactive Triggers 實作與 Always-On 筆記提煉 (觸發詞頻: 4)  
+> **提煉來源**：Proactive Triggers 實作與 Always-On 筆記提煉 (觸發詞頻: 33)  
 > **狀態**：候選中 (Pending Approval)  
 > **規格標準**：Buzz Native Skill v1.0
 
