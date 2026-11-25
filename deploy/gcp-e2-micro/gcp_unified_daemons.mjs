@@ -187,6 +187,21 @@ async function startAll() {
   setInterval(checkDailyCron, 30 * 1000);
   checkDailyCron();
   log('CRON', '已掛載每日定時任務排程 (12:00 GitHub 研究報告 / 22:30 每日進化報告 [Asia/Taipei])');
+
+  // 6. 啟動 buzz.mine 每小時 GitHub 自動同步守護 (每 3600 秒)
+  const syncBuzzMineScript = path.join(BUZZ_ROOT, 'deploy', 'gcp-e2-micro', 'sync_buzz_mine_github.py');
+  const syncBuzzMineLog = path.join(DOT_BUZZ_HOME, 'WORK_LOGS', 'buzz_mine_sync.log');
+  if (fs.existsSync(syncBuzzMineScript)) {
+    setTimeout(() => {
+      spawnScheduledScript('buzz.mine每小時同步', syncBuzzMineScript, [], syncBuzzMineLog);
+    }, 30 * 1000);
+    setInterval(() => {
+      spawnScheduledScript('buzz.mine每小時同步', syncBuzzMineScript, [], syncBuzzMineLog);
+    }, 3600 * 1000);
+    log('BUZZ_MINE_SYNC', '已掛載 buzz.mine 每小時 GitHub 自動同步守護 (每 3600 秒)');
+  } else {
+    log('BUZZ_MINE_SYNC', `⚠️ 找不到 ${syncBuzzMineScript}`);
+  }
 }
 
 startAll().catch((err) => {
