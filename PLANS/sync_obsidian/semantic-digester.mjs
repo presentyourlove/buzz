@@ -9,7 +9,7 @@ import { buildFrontmatter } from './obsidian-writer.mjs';
  */
 export class SemanticDigester {
   constructor(config = {}) {
-    this.vaultPath = config.vault_path || 'c:/私人/ai agent/buzz-obsidian';
+    this.vaultPath = config.vault_path || process.env.OBSIDIAN_ROOT || (process.platform === 'win32' ? 'c:/私人/ai agent/buzz-obsidian' : '/opt/buzz-obsidian');
     this.digestDir = path.resolve(this.vaultPath, config.vault_structure?.conversation_digest_dir || 'wiki/02-Conversation-Digest');
     this.dailyDir = path.resolve(this.vaultPath, config.vault_structure?.daily_dir || 'wiki/02-Conversation-Digest/Daily');
     this.weeklyDir = path.resolve(this.vaultPath, config.vault_structure?.weekly_dir || 'wiki/02-Conversation-Digest/Weekly');

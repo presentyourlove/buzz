@@ -27,7 +27,7 @@ function runGit(cwd, args) {
  */
 export class GitSync {
   constructor(config = {}) {
-    this.vaultPath = config.vault_path || 'c:/私人/ai agent/buzz-obsidian';
+    this.vaultPath = config.vault_path || process.env.OBSIDIAN_ROOT || (process.platform === 'win32' ? 'c:/私人/ai agent/buzz-obsidian' : '/opt/buzz-obsidian');
     this.gitConfig = config.git || {
       auto_commit: true,
       auto_push: false,
@@ -103,13 +103,18 @@ export class GitSync {
 
     console.log(`[git-sync] 成功完成本地 Git 提交: [${commitHash}] ${commitMsg}`);
 
-    // 3. 若開啟 auto_push，推送至 GitHub 遠端倉庫
+    // 3. 若開啟 auto_push，先平滑 pull --rebase 再推送至 GitHub 遠端倉庫
     let pushed = false;
     if (this.gitConfig.auto_push) {
       const remote = this.gitConfig.remote || 'origin';
       const branch = this.gitConfig.branch || 'main';
+      const pullRes = runGit(this.vaultPath, ['pull', '--rebase', '--autostash', remote, branch]);
+      if (pullRes.status !== 0) {
+        // 若 rebase 發生衝突，立即中止以避免鎖死，並保留現況繼續嘗試推送或等待下次同步
+        runGit(this.vaultPath, ['rebase', '--abort']);
+      }
       console.log(`[git-sync] 正在自動推送變動至 GitHub (${remote}/${branch})...`);
-      const pushRes = runGit(this.vaultPath, ['push', remote, branch]);
+      const pushRes = runGit(this.vaultPath, ['push', '-u', remote, branch]);
       if (pushRes.status === 0) {
         pushed = true;
         console.log(`[git-sync] ✔ 成功推送至 GitHub 遠端私有倉庫！`);

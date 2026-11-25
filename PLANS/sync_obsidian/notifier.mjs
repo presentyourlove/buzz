@@ -2,6 +2,8 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
+const IS_WIN = process.platform === 'win32';
+
 /**
  * Wax 完工主動廣播模組 (Wax Notifier)
  * 負責在記憶提煉、歸檔並推送至 GitHub 後，主動向老闆發布多管道完工通報
@@ -9,16 +11,17 @@ import path from 'node:path';
 export class WaxNotifier {
   constructor(config = {}) {
     this.config = config;
-    this.obsidianPath = config.obsidian?.vault_path || 'C:/私人/ai agent/buzz-obsidian';
+    this.obsidianPath = config.vault_path || config.obsidian?.vault_path || process.env.OBSIDIAN_ROOT || (IS_WIN ? 'C:/私人/ai agent/buzz-obsidian' : '/opt/buzz-obsidian');
     this.broadcastLogPath = path.join(this.obsidianPath, 'wiki', '02-Conversation-Digest', 'WAX_BROADCAST_LOG.md');
   }
 
   /**
-   * 發送 Windows 原生桌面 Toast 橫幅推播通知
+   * 發送 Windows 原生桌面 Toast 橫幅推播通知（Linux 雲端自動跳過）
    * @param {string} title - 通知標題
    * @param {string} message - 通知內容
    */
   sendWindowsToast(title, message) {
+    if (!IS_WIN) return;
     try {
       // 使用 PowerShell 原生系統通知（安全、免第三方依賴、Windows 10/11 原生相容）
       const psScript = `
@@ -32,10 +35,11 @@ $notification = [Windows.UI.Notifications.ToastNotification]::new($template)
 $notifier.Show($notification)
       `.trim();
 
-      const child = spawn('powershell', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', psScript], {
-        detached: true,
-        stdio: 'ignore',
+      const pythonwExe = 'C:\\Users\\user\\AppData\\Local\\Python\\pythoncore-3.15-64\\pythonw.exe';
+      const pyCode = `import subprocess; subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', '''${psScript}'''], creationflags=0x08000000)`;
+      const child = spawn(pythonwExe, ['-c', pyCode], {
         windowsHide: true,
+        stdio: 'ignore'
       });
       child.unref();
     } catch (err) {

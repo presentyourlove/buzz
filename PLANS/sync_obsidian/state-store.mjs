@@ -6,7 +6,7 @@ import path from 'node:path';
  */
 export class StateStore {
   constructor(config = {}) {
-    this.vaultPath = config.vault_path || 'c:/私人/ai agent/buzz-obsidian';
+    this.vaultPath = config.vault_path || process.env.OBSIDIAN_ROOT || (process.platform === 'win32' ? 'c:/私人/ai agent/buzz-obsidian' : '/opt/buzz-obsidian');
     const metaDirRel = config.vault_structure?.sync_meta_dir || 'wiki/00-Core-Memory/sync-meta';
     this.metaDir = path.resolve(this.vaultPath, metaDirRel);
 

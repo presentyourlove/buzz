@@ -32,7 +32,7 @@ states:
         target: "PENDING_APPROVAL"
         action: "record_review"
       - event: "review_rejected"
-        target: "REJECTED"
+        target: "DISPATCHED"
         action: "record_rejection"
       # minimal 模式跳过审核
       - event: "minimal_skip_review"

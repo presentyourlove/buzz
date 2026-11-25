@@ -5,14 +5,16 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+const IS_WIN = process.platform === 'win32';
+
 /**
- * 預設設定物件，當 YAML 缺少欄位時作為後備回退
+ * 預設設定物件，當 YAML 缺少欄位時作為後備回退（支援 Windows / Linux 跨平台自適應）
  */
 const DEFAULT_CONFIG = {
-  vault_path: 'c:/私人/ai agent/buzz-obsidian',
+  vault_path: process.env.OBSIDIAN_ROOT || (IS_WIN ? 'c:/私人/ai agent/buzz-obsidian' : '/opt/buzz-obsidian'),
   buzz: {
-    relay_url: 'wss://presentyourlove.communities.buzz.xyz',
-    cli_path: 'C:/Users/user/AppData/Local/Buzz/buzz.exe',
+    relay_url: process.env.BUZZ_RELAY_URL || 'wss://presentyourlove.communities.buzz.xyz',
+    cli_path: process.env.BUZZ_CLI_PATH || (IS_WIN ? 'C:/Users/user/AppData/Local/Buzz/buzz.exe' : '/usr/local/bin/buzz'),
   },
   sync_intervals: {
     core_memory: 300,
@@ -186,8 +188,8 @@ export function loadConfig(customPath) {
     const rawContent = fs.readFileSync(configPath, 'utf8');
     const parsed = parseSimpleYaml(rawContent);
 
-    // 深度融合預設值
-    return {
+    // 深度融合預設值，且在非 Windows 環境或明確設定環境變數時覆寫跨平台路徑
+    const merged = {
       ...DEFAULT_CONFIG,
       ...parsed,
       buzz: { ...DEFAULT_CONFIG.buzz, ...(parsed.buzz || {}) },
@@ -198,6 +200,13 @@ export function loadConfig(customPath) {
       state_store: { ...DEFAULT_CONFIG.state_store, ...(parsed.state_store || {}) },
       health_check: { ...DEFAULT_CONFIG.health_check, ...(parsed.health_check || {}) },
     };
+    if (!IS_WIN || process.env.OBSIDIAN_ROOT) {
+      merged.vault_path = DEFAULT_CONFIG.vault_path;
+    }
+    if (!IS_WIN || process.env.BUZZ_CLI_PATH) {
+      merged.buzz.cli_path = DEFAULT_CONFIG.buzz.cli_path;
+    }
+    return merged;
   } catch (error) {
     console.warn(`[config-loader] 讀取設定檔失敗，使用預設值: ${error.message}`);
     return DEFAULT_CONFIG;

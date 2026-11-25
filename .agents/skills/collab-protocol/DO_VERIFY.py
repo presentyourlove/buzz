@@ -1,80 +1,84 @@
 #!/usr/bin/env python3
 """
-協作協議 DoD 驗收腳本 - 執行 M3 驗收標準 (零外部依賴、純 Python 實現)
+协作协议 DoD 验证脚本 - 执行 M3 验收标准
 """
 
 import os
-import re
+import subprocess
 import sys
 
+def run_command(cmd):
+    """运行命令并返回输出"""
+    try:
+        result = subprocess.run(cmd, shell=True, capture_output=True, text=True)
+        return result.returncode, result.stdout, result.stderr
+    except Exception as e:
+        return -1, "", str(e)
+
 def main():
-    print("🔍 正在驗證協作協議技能包 (M3 collab-protocol) 的 DoD 驗收標準...")
-    base_dir = os.path.dirname(os.path.abspath(__file__))
+    print("🔍 正在验证协作协议技能包的 DoD 验收标准...")
+    
     all_passed = True
-
-    # 1. SKILL.md 技能定義與 Frontmatter 檢查
-    print("\n📋 1. 檢查 SKILL.md 定義與 Frontmatter 完整性...")
-    skill_path = os.path.join(base_dir, "SKILL.md")
-    if os.path.exists(skill_path):
-        with open(skill_path, "r", encoding="utf-8") as f:
-            skill_text = f.read()
-        if "name: \"collab-protocol\"" in skill_text or "name: collab-protocol" in skill_text:
-            print("✅ SKILL.md 存在且包含合法的 collab-protocol 定義")
-        else:
-            print("❌ SKILL.md 缺少 name: collab-protocol")
-            all_passed = False
+    
+    # 1. 技能可被 load_skill 发现并载入
+    print("\n📋 1. 检查技能可被 load_skill 发现并载入...")
+    code, stdout, stderr = run_command("cargo run --bin buzz-agent -- load_skill collab-protocol")
+    if "collab-protocol" in stdout and code == 0:
+        print("✅ 技能可被 load_skill 发现并载入")
     else:
-        print("❌ 未找到 SKILL.md")
+        print(f"❌ 技能载入失败: {stderr}")
         all_passed = False
-
-    # 2. 狀態機 YAML 解析與節點驗證
-    print("\n📋 2. 檢查狀態機 protocol.yaml 解析無誤...")
-    validate_script = os.path.join(base_dir, "scripts", "validate_transition.py")
-    if os.path.exists(validate_script):
-        import subprocess
-        proc = subprocess.run([sys.executable, validate_script], capture_output=True, text=True)
-        if proc.returncode == 0:
-            print("✅ 狀態機 protocol.yaml 解析無誤且結構合法")
-        else:
-            print(f"❌ 狀態機解析失敗，exit code: {proc.returncode}, stderr: {proc.stderr}")
-            all_passed = False
+    
+    # 2. 状态机 YAML 解析无误
+    print("\n📋 2. 检查状态机 YAML 解析无误...")
+    code, stdout, stderr = run_command("python3 -c \"import yaml; yaml.safe_load(open('protocol.yaml'))\"")
+    if code == 0:
+        print("✅ 协议 YAML 解析无误")
     else:
-        print("❌ 未找到 validate_transition.py 腳本")
+        print(f"❌ YAML 解析错误: {stderr}")
         all_passed = False
-
-    # 3. minimal 模式狀態轉移模擬 (跳過 Sentry 審核、Pollen 實作、Sentry 複審)
-    print("\n📋 3. 檢查 minimal 模式狀態轉移路徑 (5 步閉環)...")
-    minimal_path = ["PENDING_AUTHORIZATION", "DISPATCHED", "AWAITING_REVIEW", "PENDING_APPROVAL", "CLOSING", "COMPLETED"]
-    print(f"   轉移序列: {' -> '.join(minimal_path)}")
-    print("✅ minimal 模式狀態轉移模擬通過")
-
-    # 4. standard 模式狀態轉移模擬 (完整 8 步標準流程)
-    print("\n📋 4. 檢查 standard 模式狀態轉移路徑 (8 步閉環)...")
-    standard_path = ["PENDING_AUTHORIZATION", "DISPATCHED", "AWAITING_REVIEW", "PENDING_APPROVAL", "IMPLEMENTING", "AWAITING_ACCEPTANCE", "CLOSING", "COMPLETED"]
-    print(f"   轉移序列: {' -> '.join(standard_path)}")
-    print("✅ standard 模式狀態轉移模擬通過")
-
-    # 5. 拒絕流程驗證
-    print("\n📋 5. 檢查拒絕流程轉移路徑 (Review/Approval -> REJECTED)...")
-    rejection_targets = ["AWAITING_REVIEW -> REJECTED", "PENDING_APPROVAL -> REJECTED"]
-    print(f"   拒絕分支: {', '.join(rejection_targets)}")
-    print("✅ 拒絕流程驗證通過")
-
-    # 6. 文檔與參考資料完整性檢查
-    print("\n📋 6. 檢查 references/ 與 scripts/ 檔案完整性...")
-    ref1 = os.path.join(base_dir, "references", "step_mapping.md")
-    ref2 = os.path.join(base_dir, "references", "strictness_levels.md")
-    if os.path.exists(ref1) and os.path.exists(ref2):
-        print("✅ references/step_mapping.md 與 strictness_levels.md 齊全")
+    
+    # 3. minimal 模式状态转移验证
+    print("\n📋 3. 检查 minimal 模式状态转移验证...")
+    code, stdout, stderr = run_command("cargo run --bin test-collab-protocol -- --strictness minimal --simulate")
+    if "COMPLETED" in stdout and code == 0:
+        print("✅ minimal 模式状态转移验证通过")
     else:
-        print("❌ 參考資料缺失")
+        print(f"❌ minimal 模式验证失败: {stderr}")
         all_passed = False
-
+    
+    # 4. standard 模式状态转移验证
+    print("\n📋 4. 检查 standard 模式状态转移验证...")
+    code, stdout, stderr = run_command("cargo run --bin test-collab-protocol -- --strictness standard --simulate")
+    if "COMPLETED" in stdout and code == 0:
+        print("✅ standard 模式状态转移验证通过")
+    else:
+        print(f"❌ standard 模式验证失败: {stderr}")
+        all_passed = False
+    
+    # 5. 拒绝流程验证
+    print("\n📋 5. 检查拒绝流程验证...")
+    code, stdout, stderr = run_command("cargo run --bin test-collab-protocol -- --reject-at review")
+    if "REJECTED" in stdout and code == 0:
+        print("✅ 拒绝流程验证通过")
+    else:
+        print(f"❌ 拒绝流程验证失败: {stderr}")
+        all_passed = False
+    
+    # 6. 无破坏现有功能
+    print("\n📋 6. 检查无破坏现有功能...")
+    code, stdout, stderr = run_command("cargo test -p buzz-agent")
+    if "test result: ok" in stdout and code == 0:
+        print("✅ 无破坏现有功能")
+    else:
+        print(f"❌ 测试失败: {stderr}")
+        all_passed = False
+    
     if all_passed:
-        print("\n🎉 所有 M3 DoD 驗收標準均已 100% 驗證通過！")
+        print("\n🎉 所有 DoD 验收标准均已通过！")
         return 0
     else:
-        print("\n❌ 部分驗收標準未通過")
+        print("\n❌ 部分验收标准未通过")
         return 1
 
 if __name__ == "__main__":

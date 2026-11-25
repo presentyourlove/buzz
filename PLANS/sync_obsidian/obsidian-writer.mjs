@@ -30,7 +30,7 @@ export function buildFrontmatter(meta = {}) {
  */
 export class ObsidianWriter {
   constructor(config = {}) {
-    this.vaultPath = config.vault_path || 'c:/私人/ai agent/buzz-obsidian';
+    this.vaultPath = config.vault_path || process.env.OBSIDIAN_ROOT || (process.platform === 'win32' ? 'c:/私人/ai agent/buzz-obsidian' : '/opt/buzz-obsidian');
     this.structure = config.vault_structure || {
       core_memory: '00-Core-Memory/core-memory.md',
       sync_meta_dir: '00-Core-Memory/sync-meta',

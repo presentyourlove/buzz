@@ -1,13 +1,20 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { sanitizeMemory } from './sanitizer.mjs';
 import { buildFrontmatter } from './obsidian-writer.mjs';
 
+const IS_WIN = process.platform === 'win32';
+
 /**
- * 預設 PLANS 路徑與 Vault 目標路徑
+ * 預設 PLANS 路徑與 Vault 目標路徑（支援 Windows / Linux 跨平台自適應）
  */
-const DEFAULT_PLANS_DIR = 'C:/Users/user/.buzz/PLANS';
-const DEFAULT_VAULT_COLD_DIR = 'c:/私人/ai agent/buzz-obsidian/wiki/01-Cold-Memory';
+const DEFAULT_PLANS_DIR = IS_WIN
+  ? 'C:/Users/user/.buzz/PLANS'
+  : (fs.existsSync('/opt/buzz/PLANS') ? '/opt/buzz/PLANS' : path.join(os.homedir(), '.buzz/PLANS'));
+const DEFAULT_VAULT_COLD_DIR = process.env.OBSIDIAN_ROOT
+  ? path.join(process.env.OBSIDIAN_ROOT, 'wiki/01-Cold-Memory')
+  : (IS_WIN ? 'c:/私人/ai agent/buzz-obsidian/wiki/01-Cold-Memory' : '/opt/buzz-obsidian/wiki/01-Cold-Memory');
 
 /**
  * 從 Markdown 文本中提取標題
@@ -32,7 +39,7 @@ function extractTitle(content, fallback) {
  */
 export class ColdMemorySync {
   constructor(config = {}) {
-    this.vaultPath = config.vault_path || 'c:/私人/ai agent/buzz-obsidian';
+    this.vaultPath = config.vault_path || process.env.OBSIDIAN_ROOT || (IS_WIN ? 'c:/私人/ai agent/buzz-obsidian' : '/opt/buzz-obsidian');
     this.coldDir = path.resolve(this.vaultPath, config.vault_structure?.cold_memory_dir || 'wiki/01-Cold-Memory');
     this.plansDir = config.plans_dir || DEFAULT_PLANS_DIR;
     this.filters = config.filters || {};

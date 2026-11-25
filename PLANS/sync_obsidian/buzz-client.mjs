@@ -1,14 +1,23 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
+const IS_WIN = process.platform === 'win32';
+
 /**
- * 預設路徑常數
+ * 預設路徑常數（支援 Windows / Linux 跨平台自適應）
  */
-const BUZZ_EXE_PATH = 'C:/Users/user/AppData/Local/Buzz/buzz.exe';
-const MANAGED_AGENTS_PATH = 'C:/Users/user/AppData/Roaming/xyz.block.buzz.app/agents/managed-agents.json';
-const ARCHIVE_DB_PATH = 'C:/Users/user/.buzz/archive/archive.db';
+const BUZZ_EXE_PATH = process.env.BUZZ_CLI_PATH || (IS_WIN ? 'C:/Users/user/AppData/Local/Buzz/buzz.exe' : '/usr/local/bin/buzz');
+const MANAGED_AGENTS_PATH = process.env.BUZZ_APPDATA_DIR
+  ? path.join(process.env.BUZZ_APPDATA_DIR, 'agents/managed-agents.json')
+  : (IS_WIN
+    ? 'C:/Users/user/AppData/Roaming/xyz.block.buzz.app/agents/managed-agents.json'
+    : path.join(os.homedir(), '.config/buzz-agents/agents/managed-agents.json'));
+const ARCHIVE_DB_PATH = IS_WIN
+  ? 'C:/Users/user/.buzz/archive/archive.db'
+  : path.join(os.homedir(), '.buzz/archive/archive.db');
 
 /**
  * Buzz 用戶端封裝模組

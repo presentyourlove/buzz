@@ -25,7 +25,7 @@ function extractSummary(content) {
  */
 export class ColdIndexBuilder {
   constructor(config = {}) {
-    this.vaultPath = config.vault_path || 'c:/私人/ai agent/buzz-obsidian';
+    this.vaultPath = config.vault_path || process.env.OBSIDIAN_ROOT || (process.platform === 'win32' ? 'c:/私人/ai agent/buzz-obsidian' : '/opt/buzz-obsidian');
     this.coldDir = path.resolve(this.vaultPath, config.vault_structure?.cold_memory_dir || 'wiki/01-Cold-Memory');
     this.indexPath = path.resolve(this.coldDir, 'INDEX.md');
   }
