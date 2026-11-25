@@ -99,6 +99,22 @@ def _sync_agent_outputs_into_repo() -> int:
                 shutil.copy2(item, target)
                 copied += 1
 
+    # 同步特工自主激活的新技能 (.buzz/.agents/skills -> /opt/buzz/.agents/skills)
+    src_agent_skills = DOT_BUZZ_HOME / ".agents" / "skills"
+    dst_agent_skills = BUZZ_ROOT / ".agents" / "skills"
+    if src_agent_skills.exists():
+        for item in src_agent_skills.rglob("*"):
+            if not item.is_file():
+                continue
+            if item.suffix in (".log", ".pyc", ".db") or "target" in item.parts:
+                continue
+            rel = item.relative_to(src_agent_skills)
+            target = dst_agent_skills / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if not target.exists() or item.stat().st_mtime > target.stat().st_mtime:
+                shutil.copy2(item, target)
+                copied += 1
+
     return copied
 
 
@@ -110,10 +126,13 @@ def sync_buzz_mine() -> int:
     _ensure_git_exclude()
     copied = _sync_agent_outputs_into_repo()
     if copied > 0:
-        print(f"📥 [buzz-mine-sync] 已從 ~/.buzz/PLANS 彙整 {copied} 份雲端特工產出。")
+        print(f"📥 [buzz-mine-sync] 已從 ~/.buzz/ 彙整 {copied} 份雲端特工產出或新激活技能。")
 
     # 僅暫存專案安全路徑，避免誤觸 .env 或執行期資料
-    stage_targets = [d for d in ("PLANS", "skills", "scripts", "docs", "deploy") if (BUZZ_ROOT / d).exists()]
+    stage_targets = [
+        d for d in ("PLANS", "skills", ".agents/skills", "scripts", "docs", "deploy")
+        if (BUZZ_ROOT / d).exists()
+    ]
     if stage_targets:
         _run_git(["add", "-A", *stage_targets], check=True)
 

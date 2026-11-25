@@ -93,7 +93,7 @@ class CodebaseVerifier:
             },
             "floorplan_engine": {
                 "name": "Floorplan 共享認知地圖與架構感知引擎 (FloorplanEngine)",
-                "file": Path(r"C:\私人\tools\buzz_floorplan\cognitive_map.py"),
+                "file": self.buzz_repo / "tools/buzz_floorplan/cognitive_map.py",
                 "symbols": ["class CognitiveMap", "acquire_lock", "get_blast_radius", "export_to_obsidian_markdown"],
                 "keywords": ["floorplan", "認知地圖", "架構感知", "架構地圖"],
             },
@@ -117,7 +117,7 @@ class CodebaseVerifier:
             },
             "health_alert_daemon": {
                 "name": "蜂群關鍵異常即時監控與自動告警推送 (Health Alert Daemon)",
-                "file": Path(r"C:\私人\tools\health_alert_daemon.py"),
+                "file": self.buzz_repo / "tools/health_alert_daemon.py",
                 "symbols": ["def run_health_audit", "def generate_alert_card", "def push_alert_to_channel"],
                 "keywords": ["health_alert", "即時監控", "自動告警", "告警推送"],
             },
@@ -129,7 +129,7 @@ class CodebaseVerifier:
             },
             "daily_evolution_sync": {
                 "name": "每日系統進化建議書全自動產出與雙腦同步 (Daily Evolution Sync)",
-                "file": Path(r"C:\Users\user\.buzz\PLANS\daily_evolution\daily_evolution.py"),
+                "file": self.buzz_repo / "PLANS/daily_evolution/daily_evolution.py",
                 "symbols": ["02-Conversation-Digest", "WAX_BROADCAST_LOG.md"],
                 "keywords": ["每日進化", "建議書", "daily evolution", "自動產出"],
             },
@@ -165,7 +165,7 @@ class CodebaseVerifier:
             },
             "facebook_mcp_integration": {
                 "name": "Facebook Graph API 6 大 MCP 工具鏈與授權管線",
-                "file": Path(r"C:\私人\tools\facebook-mcp-module.mjs"),
+                "file": self.buzz_repo / "tools/facebook-mcp-module.mjs",
                 "symbols": ["fb_publish_post", "fb_publish_photo", "fb_get_recent_posts", "fb_get_comments", "fb_reply_comment", "fb_get_page_insights"],
                 "keywords": ["facebook", "fb_publish_post", "graph api", "facebook-mcp"],
             },
