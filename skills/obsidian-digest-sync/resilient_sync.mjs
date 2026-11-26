@@ -441,7 +441,7 @@ async function runTests(syncer) {
   // 測試 1: 冪等性 - 重複內容應被跳過
   console.log('測試 1: 冪等性跳過');
   const testContent = '# Test\n\nContent for idempotency test.';
-  const remotePath = '/test/idempotency_test.md';
+  const remotePath = 'test/idempotency_test.md';
   
   const r1 = await syncer.syncFile('/dev/stdin', remotePath); // 這會失敗，因為無法讀取 stdin
   // 改用實際寫入暫存檔

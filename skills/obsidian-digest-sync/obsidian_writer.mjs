@@ -27,6 +27,54 @@ export function buildFrontmatter(meta = {}) {
   return lines.join('\n');
 }
 
+
+
+/**
+ * 確保 Obsidian 目錄存在
+ * @param {string} vaultPath - Vault 根路徑
+ * @param {string} outputDir - 輸出目錄相對路徑
+ * @returns {string} 完整目錄路徑
+ */
+export function ensureObsidianDirectory(vaultPath, outputDir = 'wiki/02-Conversation-Digest') {
+  const fullPath = path.resolve(vaultPath, outputDir);
+  if (!fs.existsSync(fullPath)) {
+    fs.mkdirSync(fullPath, { recursive: true });
+  }
+  return fullPath;
+}
+
+
+
+/**
+ * 寫入檔案到 Obsidian Vault (獨立函數，供 ResilientSync 使用)
+ * @param {string} remotePath - 遠端路徑 (相對於 vault 根目錄)
+ * @param {string} content - 檔案內容
+ * @param {Object} options - 選項 { vaultPath, createDirs }
+ * @returns {Promise<{success: boolean, filePath: string, error?: string}>}
+ */
+export async function writeObsidianFile(remotePath, content, options = {}) {
+  const vaultPath = options.vaultPath || (process.platform === 'win32' ? '/opt/buzz-obsidian' : '/opt/buzz-obsidian');
+  const createDirs = options.createDirs ?? true;
+  
+  try {
+    const fullPath = path.resolve(vaultPath, remotePath);
+    
+    if (createDirs) {
+      const dir = path.dirname(fullPath);
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+    }
+    
+    await fs.promises.writeFile(fullPath, content, 'utf-8');
+    
+    return { success: true, filePath: fullPath };
+  } catch (error) {
+    return { success: false, filePath: '', error: error.messagemessage };
+  }
+}
+
+
 export class ObsidianWriter {
   constructor(config = {}) {
     this.vaultPath = config.vault_path || process.env.OBSIDIAN_ROOT || (process.platform === 'win32' ? 'c:/私人/ai agent/buzz-obsidian' : '/opt/buzz-obsidian');

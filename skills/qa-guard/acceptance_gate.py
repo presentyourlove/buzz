@@ -103,18 +103,22 @@ class AcceptanceTemplateParser:
     
     def _extract_acceptance_section(self) -> Optional[str]:
         """提取 ACCEPTANCE 區塊內容"""
-        # 模式：## ACCEPTANCE、## 驗收清單、# 驗收標準 等
+        # 模式：## [ACCEPTANCE]、## ACCEPTANCE、## 驗收清單、## 驗收標準、# 驗收 等
         patterns = [
-            r'##\s+ACCEPTANCE\s*\n(.*?)(?=\n##|\n# |\Z)',
-            r'##\s+驗收清單\s*\n(.*?)(?=\n##|\n# |\Z)',
-            r'##\s+驗收標準\s*\n(.*?)(?=\n##|\n# |\Z)',
-            r'#\s+驗收\s*\n(.*?)(?=\n##|\n# |\Z)',
+            r'##\s*\[?\s*ACCEPTANCE\s*\]?\s*\n(.*?)(?=\n##|\n# |\Z)',
+            r'##\s*\[?\s*驗收清單\s*\]?\s*\n(.*?)(?=\n##|\n# |\Z)',
+            r'##\s*\[?\s*驗收標準\s*\]?\s*\n(.*?)(?=\n##|\n# |\Z)',
+            r'#\s*\[?\s*驗收\s*\]?\s*\n(.*?)(?=\n##|\n# |\Z)',
         ]
         
         for pattern in patterns:
             match = re.search(pattern, self.content, re.IGNORECASE | re.DOTALL)
             if match:
-                return match.group(1).strip()
+                result = match.group(1).strip()
+                print(f"[DEBUG] Extracted section length: {len(result)}")
+                print(f"[DEBUG] Extracted section preview: {result[:500]}")
+                print(f"[DEBUG] Extracted section tail: {result[-200:] if len(result) > 200 else result}")
+                return result
         
         return None
     
@@ -123,35 +127,99 @@ class AcceptanceTemplateParser:
     def _parse_table(self, section: str) -> List[AcceptanceCheck]:
         """解析 Markdown 表格"""
         checks = []
-        # 匹配 | ID | 維度 | 描述 | 預期 | 狀態 | 等格式
-        table_pattern = r'\|\s*([^|]+)\s*\|\s*([^|]+)\s*\|\s*([^|]+)\s*\|\s*([^|]+)\s*\|'
-        matches = re.findall(table_pattern, section)
+        
+        # 格式 1：標準格式 | ID | 維度 | 描述 | 預期 | 狀態 | (4 欄內容 + 隱含分隔)
+        table_pattern_1 = r'\|\s*([^|]+)\s*\|\s*([^|]+)\s*\|\s*([^|]+)\s*\|\s*([^|]+)\s*\|'
+        matches_1 = re.findall(table_pattern_1, section)
+        
+        # 格式 2：模板格式 | # | 驗收項目 | 測試步驟 | 預期結果 | 狀態 | (5 欄)
+        table_pattern_2 = r'\|\s*([^|]+)\s*\|\s*([^|]+)\s*\|\s*([^|]+)\s*\|\s*([^|]+)\s*\|\s*([^|]+)\s*\|'
+        matches_2 = re.findall(table_pattern_2, section)
+        
+        # 優先使用 5 欄模式（模板格式），因為 ACCEPTANCE 表格是 5 欄
+        # 只有當 5 欄模式匹配不到足夠行數時，才退回到 4 欄模式
+        if len(matches_2) > 1:
+            matches = matches_2[1:]  # 跳過表頭
+            has_dimension = False
+            is_five_col = True
+        elif len(matches_1) > 1:
+            matches = matches_1[1:]  # 跳過表頭
+            has_dimension = True
+            is_five_col = False
+        else:
+            matches = []
+            has_dimension = True
+            is_five_col = False
         
         check_idx = 0
-        for col1, col2, col3, col4 in matches:
-            # 清理欄位
-            id_text = col1.strip()
-            dim_text = col2.strip()
-            desc = col3.strip()
-            expected = col4.strip()
+        
+        for match in matches:
+            if has_dimension:
+                # 格式：| ID | 維度 | 描述 | 預期 | 狀態 |
+                if len(match) >= 4:
+                    id_text = match[0].strip()
+                    dim_text = match[1].strip()
+                    desc = match[2].strip()
+                    expected = match[3].strip()
+                else:
+                    continue
+            else:
+                # 格式：| # | 驗收項目 | 測試步驟 | 預期結果 | 狀態 |
+                if len(match) >= 5:
+                    id_text = match[0].strip()
+                    dim_text = ""  # 無維度欄，從描述推測
+                    desc = match[1].strip()       # 驗收項目
+                    expected = match[3].strip()   # 預期結果
+                    # 也需要檢查測試步驟欄和狀態欄
+                    test_steps = match[2].strip()
+                    status = match[4].strip()
+                else:
+                    continue
             
-            # 跳過標題列
-            if id_text.lower() in ("id", "編號", "號碼") and dim_text.lower() in ("維度", "分類", "類別"):
+            # 跳過分隔行（全是 --- 或 :---: 等）
+            if re.match(r'^[-:\s]+$', id_text):
                 continue
-            # 跳過分隔列
-            if id_text.startswith("-") or id_text.startswith(":"):
+            # 跳過表頭關鍵字（第一欄是 # 或編號等）
+            if id_text.lower() in ('#', 'id', '編號', '號碼'):
+                continue
+            # 跳過分隔行（所有欄位都是 --- 模式）
+            if all(re.match(r'^[-:\s]+$', m.strip()) for m in match):
+                continue
+            # 跳過測試步驟為分隔行的行
+            if not has_dimension and re.match(r'^[-:\s]+$', test_steps):
+                continue
+            # 跳過狀態欄為分隔行的行
+            if not has_dimension and re.match(r'^[-:\s]+$', status):
+                continue
+            # 跳過測試步驟為單純狀態符號（☐, ☑, ✅, ✔, ✗, ❌）
+            if not has_dimension and test_steps in ('☐', '☑', '✅', '✔', '✗', '❌'):
+                continue
+            # 注意：狀態欄的 ☐, ☑ 等是合法內容（未執行/已執行），不要跳過！
+            # 只有當狀態欄也是純分隔線時才跳過（上面已處理）
+            # 跳過空描述
+            if not desc:
+                continue
+            # 跳過測試步驟為空
+            if not has_dimension and not test_steps:
                 continue
             
             check_idx += 1
-            dimension = self._classify_dimension(dim_text)
             
-            check = AcceptanceCheck(
+            # 分類維度
+            if has_dimension and dim_text:
+                dimension = self._classify_dimension(dim_text)
+            else:
+                dimension = self._classify_dimension(desc)
+            
+            # 使用 expected 欄位作為預期結果
+            expected_result = expected if expected else "通過驗證"
+            
+            checks.append(AcceptanceCheck(
                 id=f"AC-{check_idx:03d}",
                 dimension=dimension,
                 description=desc,
-                expected="通過驗證"
-            )
-            checks.append(check)
+                expected=expected_result
+            ))
         
         return checks
 
@@ -472,7 +540,7 @@ class AcceptanceGateTest(unittest.TestCase):
     
     def test_dimension_classification(self):
         """測試維度分類"""
-        parser = AcceptanceTemplateParser("")
+        parser = AcceptanceTemplateParser("/tmp/test_empty.md")
         
         self.assertEqual(parser._classify_dimension("功能完整性"), Dimension.FUNCTIONAL)
         self.assertEqual(parser._classify_dimension("interface contract"), Dimension.INTERFACE)
