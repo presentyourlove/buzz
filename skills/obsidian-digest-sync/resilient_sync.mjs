@@ -5,13 +5,14 @@
  */
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { executeWithRetry, withRetry, RetryManager } from './retry_manager.mjs';
 import { computeFingerprint, IdempotencyIndex, syncIfChanged, getDefaultIndex } from './idempotency.mjs';
 import { CircuitBreaker, CircuitState, getCircuitBreaker } from './circuit_breaker.mjs';
-import { writeObsidianFile, ensureObsidianDirectory } from './obsidian_writer.mjs';
+import { writeObsidianFile } from './obsidian_writer.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -56,7 +57,10 @@ export class ResilientSync {
       timeoutMs: options.timeoutMs ?? 30000,
       
       // 冪等性配置
-      indexDir: options.indexDir ?? '/opt/buzz-obsidian/wiki/.sync-index',
+      indexDir: options.indexDir ?? (process.env.OBSIDIAN_ROOT ? path.join(process.env.OBSIDIAN_ROOT, 'wiki', '.sync-index') : '/opt/buzz-obsidian/wiki/.sync-index'),
+      
+      // 自訂寫入器 (測試注入或客製化寫入)
+      writer: options.writer ?? null,
       
       // 並發控制
       maxConcurrency: options.maxConcurrency ?? 3,
@@ -67,6 +71,8 @@ export class ResilientSync {
       // 詳細日誌
       verbose: options.verbose ?? false
     };
+    
+    this.writer = this.options.writer;
     
     // 組件實例
     this.retryManager = new RetryManager({
@@ -160,11 +166,17 @@ export class ResilientSync {
         return { dryRun: true };
       }
       
-      // 確保目錄存在
-      await ensureObsidianDirectory(path.dirname(task.remotePath));
-      
-      // 寫入檔案
-      await writeObsidianFile(task.remotePath, task.content);
+      if (this.writer && typeof this.writer.write === 'function') {
+        const res = await this.writer.write(task.remotePath, task.content, task.meta);
+        if (res && res.success === false) {
+          throw new Error(res.error || 'Writer failed');
+        }
+      } else {
+        const res = await writeObsidianFile(task.remotePath, task.content, { createDirs: true });
+        if (res && res.success === false) {
+          throw new Error(res.error || 'writeObsidianFile failed');
+        }
+      }
       
       if (this.options.verbose) console.log(`[Sync] 完成: ${task.remotePath}`);
       return { written: true };

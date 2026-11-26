@@ -12,23 +12,25 @@
  */
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
 import { ResilientSync, createResilientSync } from './resilient_sync.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const TMP_ROOT = os.tmpdir();
 
 // ============================================================
 // Mock Writer：可配置失敗次數後成功 (實作 ResilientSync 需要的介面)
 // ============================================================
 class MockFailingWriter {
   constructor(options = {}) {
-    this.failCount = options.failCount || 2;      // 前 N 次失敗
+    this.failCount = options.failCount ?? 2;      // 前 N 次失敗
     this.callCount = 0;                           // 總呼叫次數
     this.shouldFail = options.shouldFail !== false; // 是否啟用失敗模擬
     this.errorMessage = options.errorMessage || '模擬網路錯誤: ECONNREFUSED';
-    this.delayMs = options.delayMs || 10;         // 模擬寫入延遲
+    this.delayMs = options.delayMs ?? 10;         // 模擬寫入延遲
     this.writtenContent = null;                   // 記錄最後寫入內容
     this.writeHistory = [];                       // 完整寫入歷史
   }
@@ -111,6 +113,12 @@ async function runTests() {
 
   let allPassed = true;
 
+  const TEST_INDEX_DIR = path.join(TMP_ROOT, 'test-resilient-sync-1');
+  const tmpFile1 = path.join(TMP_ROOT, 'test-resilient-sync-content-1.md');
+  const tmpFile2 = path.join(TMP_ROOT, 'test-resilient-sync-content-2.md');
+  const tmpFile3 = path.join(TMP_ROOT, 'test-resilient-sync-content-3.md');
+  const tmpFile4 = path.join(TMP_ROOT, 'test-resilient-sync-content-4.md');
+
   // -----------------------------------------------------------
   // 測試 1：瞬態失敗重試 (Mock Writer 失敗 2 次，第 3 次成功)
   // -----------------------------------------------------------
@@ -119,7 +127,7 @@ async function runTests() {
   console.log('└────────────────────────────────────────────────────────────┘\n');
 
   // 清理舊索引
-  await fs.promises.rm('/tmp/test-resilient-sync-1', { recursive: true, force: true }).catch(() => {});
+  await fs.promises.rm(TEST_INDEX_DIR, { recursive: true, force: true }).catch(() => {});
   
   const mockWriter1 = new MockFailingWriter({ failCount: 2, delayMs: 5 });
   const syncer1 = createResilientSync({
@@ -128,11 +136,10 @@ async function runTests() {
     baseDelayMs: 50,
     maxDelayMs: 500,
     jitterFactor: 0.1,
-    indexDir: '/tmp/test-resilient-sync-1'
+    indexDir: TEST_INDEX_DIR
   });
 
   // 建立暫存檔
-  const tmpFile1 = '/tmp/test-resilient-sync-content-1.md';
   await fs.promises.writeFile(tmpFile1, testContent);
 
   const startTime1 = Date.now();
@@ -169,11 +176,10 @@ async function runTests() {
     writer: mockWriter2,
     maxRetries: 3,
     baseDelayMs: 50,
-    indexDir: '/tmp/test-resilient-sync-1'  // 相同索引目錄
+    indexDir: TEST_INDEX_DIR  // 相同索引目錄
   });
 
   // 建立暫存檔 (相同內容)
-  const tmpFile2 = '/tmp/test-resilient-sync-content-2.md';
   await fs.promises.writeFile(tmpFile2, testContent);
 
   const result2 = await syncer2.syncFile(tmpFile2, testRemotePath, { 
@@ -205,11 +211,10 @@ async function runTests() {
     writer: mockWriter3,
     maxRetries: 3,
     baseDelayMs: 50,
-    indexDir: '/tmp/test-resilient-sync-1'  // 相同索引目錄
+    indexDir: TEST_INDEX_DIR  // 相同索引目錄
   });
 
   // 建立暫存檔 (修改後內容)
-  const tmpFile3 = '/tmp/test-resilient-sync-content-3.md';
   await fs.promises.writeFile(tmpFile3, modifiedContent);
 
   const result3 = await syncer3.syncFile(tmpFile3, testRemotePath, { 
@@ -240,11 +245,10 @@ async function runTests() {
     writer: mockWriter4,
     maxRetries: 3,
     baseDelayMs: 50,
-    indexDir: '/tmp/test-resilient-sync-1'  // 相同索引目錄
+    indexDir: TEST_INDEX_DIR  // 相同索引目錄
   });
 
   // 建立暫存檔 (與測試 3 相同的修改後內容)
-  const tmpFile4 = '/tmp/test-resilient-sync-content-4.md';
   await fs.promises.writeFile(tmpFile4, modifiedContent);
 
   const result4 = await syncer4.syncFile(tmpFile4, testRemotePath, { 
@@ -277,7 +281,7 @@ async function runTests() {
   console.log('═══════════════════════════════════════════════════════════\n');
 
   // 清理測試索引
-  await fs.promises.rm('/tmp/test-resilient-sync-1', { recursive: true, force: true }).catch(() => {});
+  await fs.promises.rm(TEST_INDEX_DIR, { recursive: true, force: true }).catch(() => {});
 
   process.exit(allPassed ? 0 : 1);
 }

@@ -19,6 +19,9 @@ Environment="BUZZ_ROOT=/opt/buzz"
 Environment="OBSIDIAN_ROOT=/opt/buzz-obsidian"
 Environment="BUZZ_DISABLE_BROWSER_POOL=1"
 Environment="CARGO_BUILD_JOBS=1"
+Environment="BUZZ_HEALTHZ_HOST=127.0.0.1"
+Environment="BUZZ_HEALTHZ_PORT=8099"
+Environment="BUZZ_MINE_BRANCH=sync/auto"
 Environment="PATH=/usr/local/bin:/usr/bin:/bin:/home/ubuntu/.local/bin"
 
 ExecStart=/usr/bin/python3 /opt/buzz/deploy/gcp-e2-micro/gcp_buzz_fleet_supervisor.py

@@ -13,15 +13,23 @@ GCP e2-micro (1GB RAM) Buzz 9 特工蜂群與統一守護總管
 5. 支援崩潰自動拉起與檔案鎖單例保護。
 """
 
-import fcntl
+try:
+    import fcntl
+except ImportError:
+    fcntl = None  # Windows 開發與單元測試環境容錯
+
 import json
 import os
 import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Optional
 
 BUZZ_ROOT = Path(os.environ.get("BUZZ_ROOT", "/opt/buzz"))
 OBSIDIAN_ROOT = Path(os.environ.get("OBSIDIAN_ROOT", "/opt/buzz-obsidian"))
@@ -34,6 +42,13 @@ DOT_BUZZ_DIR = Path.home() / ".buzz"
 LOCK_FILE = Path("/tmp/buzz_gcp_fleet.lock")
 RELAY_URL = os.environ.get("BUZZ_RELAY_URL", "wss://presentyourlove.communities.buzz.xyz")
 
+DEFAULT_HEALTHZ_HOST = "127.0.0.1"
+DEFAULT_HEALTHZ_PORT = 8099
+HEALTHZ_HOST = os.environ.get("BUZZ_HEALTHZ_HOST", DEFAULT_HEALTHZ_HOST)
+HEALTHZ_PORT = int(os.environ.get("BUZZ_HEALTHZ_PORT", str(DEFAULT_HEALTHZ_PORT)))
+SKILLS_LOCK_CHECK_INTERVAL_SECS = 300
+SUPERVISOR_START_TIME = time.time()
+
 BIN_ACP = shutil.which("buzz-acp") or "/usr/local/bin/buzz-acp"
 BIN_AGENT = shutil.which("buzz-agent") or "/usr/local/bin/buzz-agent"
 BIN_ORCHESTRATOR = shutil.which("proactive-trigger-orchestrator") or "/usr/local/bin/proactive-trigger-orchestrator"
@@ -43,11 +58,144 @@ COMPOSITE_MCP_SH = BUZZ_ROOT / "tools/buzz-composite-mcp.sh"
 
 _running_procs: dict[str, dict] = {}
 _stopping = False
+_skills_lock_status: dict = {"status": "unchecked", "valid": True, "total_skills": 0}
+_healthz_server: Optional[ThreadingHTTPServer] = None
 
 
-def log(msg: str):
-    ts = time.strftime("%Y-%m-%d %H:%M:%S")
-    print(f"[{ts}] [GCP-Fleet] {msg}", flush=True)
+def log(
+    msg: str,
+    level: str = "INFO",
+    component: str = "supervisor",
+    agent: Optional[str] = None,
+    pid: Optional[int] = None,
+    extra: Optional[dict] = None,
+) -> str:
+    """輸出 JSON Lines 格式結構化日誌至 stdout 供 journald 收集"""
+    payload: dict = {
+        "ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "level": level,
+        "component": component,
+        "msg": msg,
+    }
+    if agent is not None:
+        payload["agent"] = agent
+    if pid is not None:
+        payload["pid"] = pid
+    if extra is not None:
+        payload["extra"] = extra
+    line = json.dumps(payload, ensure_ascii=False)
+    print(line, flush=True)
+    return line
+
+
+def refresh_skills_lock_status(repo_root: Path = BUZZ_ROOT) -> dict:
+    """以非阻斷警告模式驗證 skills/skills.lock 並回傳摘要"""
+    global _skills_lock_status
+    scripts_dir = str(repo_root / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    try:
+        from skills_lock import verify_lock  # type: ignore
+
+        res = verify_lock(repo_root)
+        _skills_lock_status = {
+            "status": res.get("status", "unknown"),
+            "valid": bool(res.get("valid", False)),
+            "total_skills": int(res.get("total_skills", 0)),
+            "drifted_count": len(res.get("drifted", [])),
+            "missing_count": len(res.get("missing", [])),
+            "untracked_count": len(res.get("untracked", [])),
+            "checked_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        }
+        if not _skills_lock_status["valid"]:
+            log(
+                f"⚠️ skills.lock 偵測到技能變更或未鎖定（警告模式不阻斷載入）",
+                level="WARN",
+                component="skills_lock",
+                extra=_skills_lock_status,
+            )
+    except Exception as exc:
+        _skills_lock_status = {"status": "error", "valid": False, "error": str(exc)}
+    return _skills_lock_status
+
+
+def build_health_payload(
+    procs_map: Optional[dict[str, dict]] = None,
+    lock_status: Optional[dict] = None,
+) -> tuple[int, dict]:
+    """建構 /healthz JSON 回應主體與 HTTP 狀態碼 (200 healthy / 503 degraded)"""
+    procs = _running_procs if procs_map is None else procs_map
+    lock_info = _skills_lock_status if lock_status is None else lock_status
+    now = time.time()
+
+    proc_details: dict[str, dict] = {}
+    all_alive = True
+    for name, info in sorted(procs.items()):
+        proc = info.get("proc")
+        alive = proc is not None and proc.poll() is None
+        if not alive:
+            all_alive = False
+        proc_details[name] = {
+            "pid": getattr(proc, "pid", None),
+            "alive": alive,
+            "restarts": int(info.get("restarts", 0)),
+            "uptime_secs": round(max(0.0, now - float(info.get("last_start", now))), 1),
+        }
+
+    status_code = 200 if all_alive else 503
+    payload = {
+        "status": "healthy" if all_alive else "degraded",
+        "service": "buzz-gcp-fleet",
+        "ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "supervisor_uptime_secs": round(max(0.0, now - SUPERVISOR_START_TIME), 1),
+        "managed_count": len(proc_details),
+        "alive_count": sum(1 for v in proc_details.values() if v["alive"]),
+        "skills_lock": lock_info,
+        "processes": proc_details,
+    }
+    return status_code, payload
+
+
+class _ReusableThreadingHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+
+def _make_healthz_handler():
+    class HealthzHandler(BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            if self.path not in ("/healthz", "/health"):
+                self.send_response(404)
+                self.end_headers()
+                return
+            code, payload = build_health_payload()
+            body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, format: str, *args):  # noqa: A002
+            # 關閉 BaseHTTPRequestHandler 預設純文字 stderr 輸出，維持 journald JSON Lines 純淨
+            return
+
+    return HealthzHandler
+
+
+def start_healthz_server(host: str = HEALTHZ_HOST, port: int = HEALTHZ_PORT) -> Optional[ThreadingHTTPServer]:
+    """於背景執行緒啟動僅限本機 loopback 的 /healthz HTTP 探針"""
+    global _healthz_server
+    try:
+        server = _ReusableThreadingHTTPServer((host, port), _make_healthz_handler())
+        thread = threading.Thread(target=server.serve_forever, name="buzz-healthz-http", daemon=True)
+        thread.start()
+        _healthz_server = server
+        log(f"🌐 /healthz 健康探針已綁定 http://{host}:{port}/healthz", component="healthz")
+        return server
+    except Exception as exc:
+        log(f"⚠️ 無法啟動 /healthz 探針 ({host}:{port}): {exc}", level="WARN", component="healthz")
+        return None
 
 
 def load_dotenv(env_file: Path, target_env: dict):
@@ -185,13 +333,19 @@ def spawn_managed(name: str, cmd: list[str], env: dict, cwd: Path, log_path: Pat
         "last_start": time.time(),
         "spec_sig": spec_sig,
     }
-    log(f"✅ 已啟動 [{name}] (PID={proc.pid})")
+    log(f"✅ 已啟動 [{name}]", agent=name, pid=proc.pid)
 
 
 def handle_signal(signum, _frame):
     global _stopping
-    log(f"⚠️ 收到系統信號 {signum}，正在優雅終止所有守護與特工進程...")
+    log(f"⚠️ 收到系統信號 {signum}，正在優雅終止所有守護與特工進程...", level="WARN")
     _stopping = True
+    if _healthz_server is not None:
+        try:
+            _healthz_server.shutdown()
+            _healthz_server.server_close()
+        except Exception:
+            pass
     for name, info in list(_running_procs.items()):
         proc = info.get("proc")
         if proc and proc.poll() is None:
@@ -217,14 +371,18 @@ def main():
     signal.signal(signal.SIGINT, handle_signal)
 
     lock_fp = open(LOCK_FILE, "w")
-    try:
-        fcntl.flock(lock_fp, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        log("❌ 已有另一個 gcp_buzz_fleet_supervisor 實例正在運行，退出。")
-        sys.exit(1)
+    if fcntl is not None:
+        try:
+            fcntl.flock(lock_fp, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            log("❌ 已有另一個 gcp_buzz_fleet_supervisor 實例正在運行，退出。", level="ERROR")
+            sys.exit(1)
 
     base_env = load_global_env()
     LOG_DIR.mkdir(parents=True, exist_ok=True)
+    refresh_skills_lock_status(BUZZ_ROOT)
+    start_healthz_server(HEALTHZ_HOST, HEALTHZ_PORT)
+    last_skills_check = time.time()
 
     # 1. 優先啟動四合一 Node.js 守護進程 (:8888 Proxy 必須先就緒)
     if UNIFIED_DAEMONS_JS.exists():
@@ -297,6 +455,9 @@ def main():
     log("🛡️ GCP e2-micro 蜂群總管已進入 24/7 常駐守護迴圈。")
     while not _stopping:
         time.sleep(10)
+        if time.time() - last_skills_check >= SKILLS_LOCK_CHECK_INTERVAL_SECS:
+            refresh_skills_lock_status(BUZZ_ROOT)
+            last_skills_check = time.time()
         # 4a. 檢查 managed-agents.json 是否被 KeyManager 改寫（金鑰輪換 / 模型降級）
         if Path(BIN_ACP).exists() and Path(BIN_AGENT).exists() and MANAGED_AGENTS_PATH.exists():
             try:

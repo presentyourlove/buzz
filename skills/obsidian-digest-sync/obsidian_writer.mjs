@@ -53,7 +53,7 @@ export function ensureObsidianDirectory(vaultPath, outputDir = 'wiki/02-Conversa
  * @returns {Promise<{success: boolean, filePath: string, error?: string}>}
  */
 export async function writeObsidianFile(remotePath, content, options = {}) {
-  const vaultPath = options.vaultPath || (process.platform === 'win32' ? '/opt/buzz-obsidian' : '/opt/buzz-obsidian');
+  const vaultPath = options.vaultPath || process.env.OBSIDIAN_ROOT || (process.platform === 'win32' ? 'c:/私人/ai agent/buzz-obsidian' : '/opt/buzz-obsidian');
   const createDirs = options.createDirs ?? true;
   
   try {
@@ -70,7 +70,7 @@ export async function writeObsidianFile(remotePath, content, options = {}) {
     
     return { success: true, filePath: fullPath };
   } catch (error) {
-    return { success: false, filePath: '', error: error.messagemessage };
+    return { success: false, filePath: '', error: error.message };
   }
 }
 

@@ -1,0 +1,183 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at": "2026-11-26T07:06:07Z",
+  "git_ref": "4603de2c8",
+  "skills": {
+    "agent-skill": {
+      "name": "agent-skill",
+      "version": "1.0.0",
+      "runtime": "rust",
+      "content_sha256": "0b61f78bfea81f6e3034c43fa86831badc5d07898569846a29e4b6c1b1807e72",
+      "file_count": 8,
+      "git_ref": "4603de2c8"
+    },
+    "alpha-research": {
+      "name": "alpha-research",
+      "version": "1.0.0",
+      "runtime": "doc",
+      "content_sha256": "40526844b2ffa15d70a1ca608fe36f1229452679bef329e5c14850ef2977e615",
+      "file_count": 2,
+      "git_ref": "4603de2c8"
+    },
+    "antigravity": {
+      "name": "antigravity",
+      "version": "1.0.0",
+      "runtime": "rust",
+      "content_sha256": "d9e417aa490200731cbf3d33cbf84011a4bf0df36d156181094513daeb0286ae",
+      "file_count": 17,
+      "git_ref": "4603de2c8"
+    },
+    "browser-automation": {
+      "name": "browser-automation",
+      "version": "0.1.0",
+      "runtime": "rust",
+      "content_sha256": "1292dde3c17f89bf15d952bed6c6e58cd3778475134ec8caf4b3ddcd750d4e99",
+      "file_count": 21,
+      "git_ref": "4603de2c8"
+    },
+    "code_defined_narrative": {
+      "name": "code_defined_narrative",
+      "version": "1.0.0",
+      "runtime": "doc",
+      "content_sha256": "9a78d1d7514dda6766e538f9aecf36fac8c5900cc6addbcc74281aa5c0c6c7e1",
+      "file_count": 1,
+      "git_ref": "4603de2c8"
+    },
+    "collab-protocol": {
+      "name": "collab-protocol",
+      "version": "1.0.0",
+      "runtime": "doc",
+      "content_sha256": "6c672086869703395c0802cd5f29ec4f3b53b70b4c2e2ecdec24f598aab40364",
+      "file_count": 1,
+      "git_ref": "4603de2c8"
+    },
+    "collab-regression-harness": {
+      "name": "collab-regression-harness",
+      "version": "1.0.0",
+      "runtime": "python",
+      "content_sha256": "49a891c22c689106ae52b06f7de2550416547e6b86322b82f753c539104c9ef7",
+      "file_count": 3,
+      "git_ref": "4603de2c8"
+    },
+    "comm-quality-guard": {
+      "name": "comm-quality-guard",
+      "version": "1.0.0",
+      "runtime": "python",
+      "content_sha256": "796aad009ded2050d6214d685e6aea87fa5e34a8e94d4d82961cc04974fac2a6",
+      "file_count": 4,
+      "git_ref": "4603de2c8"
+    },
+    "daily-digest": {
+      "name": "daily-digest",
+      "version": "1.0.0",
+      "runtime": "rust",
+      "content_sha256": "84308b98122bc9a3889476ced98c732f4df64b540433adac919d719c69864973",
+      "file_count": 15,
+      "git_ref": "4603de2c8"
+    },
+    "daily-evolution-generators": {
+      "name": "daily-evolution-generators",
+      "version": "1.0.0",
+      "runtime": "python",
+      "content_sha256": "ea2d3e3052b9f76287de2368df0d0c27738b9987c39835a6eae384fcbd1048a8",
+      "file_count": 3,
+      "git_ref": "4603de2c8"
+    },
+    "env-guardian": {
+      "name": "env-guardian",
+      "version": "1.0.0",
+      "runtime": "rust",
+      "content_sha256": "bfc43a886c6973fd4e2cd0cbacee117cebeb4b30e2fadd2bbed07890598f7875",
+      "file_count": 13,
+      "git_ref": "4603de2c8"
+    },
+    "investment-research": {
+      "name": "investment-research",
+      "version": "1.0.0",
+      "runtime": "python",
+      "content_sha256": "474efb6412bebd04cb42eb563a39a2639520eaa016331adf04f9a0cb1e11c1e2",
+      "file_count": 3,
+      "git_ref": "4603de2c8"
+    },
+    "model-registry-resolver": {
+      "name": "model-registry-resolver",
+      "version": "1.0.0",
+      "runtime": "python",
+      "content_sha256": "5503c12bdb1256f47c315ecf5b57d0f15b02ea24b55ff1b2af498d75fead368f",
+      "file_count": 3,
+      "git_ref": "4603de2c8"
+    },
+    "obsidian-digest-sync": {
+      "name": "obsidian-digest-sync",
+      "version": "1.0.0",
+      "runtime": "node",
+      "content_sha256": "ffdb7ac7d8f44fca140833bbbee1dc60040d53d444d633b452f031f1a3869548",
+      "file_count": 19,
+      "git_ref": "4603de2c8"
+    },
+    "qa-guard": {
+      "name": "qa-guard",
+      "version": "1.0.0",
+      "runtime": "rust",
+      "content_sha256": "e2cd30e3ef10781ff35501da81b6bc0bfef14d65dd562fa024226fa2a57b164c",
+      "file_count": 17,
+      "git_ref": "4603de2c8"
+    },
+    "quant-methods": {
+      "name": "quant-methods",
+      "version": "1.0.0",
+      "runtime": "doc",
+      "content_sha256": "b13248343882d78eb5bceb9221fd8057ddfea901a5d2984269e6a9111d4cde59",
+      "file_count": 2,
+      "git_ref": "4603de2c8"
+    },
+    "quant-portfolio-risk-sentinel": {
+      "name": "quant-portfolio-risk-sentinel",
+      "version": "1.0.0",
+      "runtime": "python",
+      "content_sha256": "c4aede43d9a67a2d20284afbe5da675ac0d36599eec27ce4ae4cd27a8a5ab26d",
+      "file_count": 4,
+      "git_ref": "4603de2c8"
+    },
+    "strategies": {
+      "name": "strategies",
+      "version": "1.0.0",
+      "runtime": "doc",
+      "content_sha256": "6d90db485115362c515c90978064179aa7a1e2677b9b55d13300c3bd4987f9a6",
+      "file_count": 1,
+      "git_ref": "4603de2c8"
+    },
+    "system-health-guardian": {
+      "name": "system-health-guardian",
+      "version": "1.0.0",
+      "runtime": "node",
+      "content_sha256": "1d910d3f5f3a4f0af8ff9f140d8ef80ff6cc96b415de1b059a67f2ebbe88da3a",
+      "file_count": 6,
+      "git_ref": "4603de2c8"
+    },
+    "trend-following": {
+      "name": "trend-following",
+      "version": "1.0.0",
+      "runtime": "doc",
+      "content_sha256": "413a7a8b99d197dc03abc537dabba453d88856066217e23958b461aaa02d89d0",
+      "file_count": 1,
+      "git_ref": "4603de2c8"
+    },
+    "var-models": {
+      "name": "var-models",
+      "version": "1.0.0",
+      "runtime": "doc",
+      "content_sha256": "fb0f8e97beb6f6e1b2ad0db36c910203e9e4333bdc06eade0cdfc24eb8852b9e",
+      "file_count": 1,
+      "git_ref": "4603de2c8"
+    },
+    "zero-defect-release-gate": {
+      "name": "zero-defect-release-gate",
+      "version": "1.0.0",
+      "runtime": "python",
+      "content_sha256": "4ac2af9b2f351f6fb1337e0b1b028f8febd9ba1c499bb55cb3c045198effc75d",
+      "file_count": 3,
+      "git_ref": "4603de2c8"
+    }
+  }
+}

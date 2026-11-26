@@ -1821,6 +1821,32 @@ just reset          # ⚠️  Wipe data + recreate
     - `%LOCALAPPDATA%\Buzz\buzz.exe`、`%LOCALAPPDATA%\Buzz\buzz-agent.exe`：原地熱替換更新
     - `README.md`、[`../block-buzz.md`](../block-buzz.md)：記錄 Phase 88 系統級根治實作與驗收報告
 
+### [Phase 89] GCP 後台架構強化 (A1 / A2 / A3) 與 B1 / B5 收尾修復 (2026-11-26)
+- **雲端運行可觀測性、雙軌分支防衝突、技能雜湊鎖定與特工產出瑕疵修復**：
+  - **A1 — 結構化日誌與健康探針**：
+    - 升級 `deploy/gcp-e2-micro/gcp_buzz_fleet_supervisor.py`，所有輸出改採 JSON Lines 格式（含 UTC 時間戳、`level`、`component`、`agent`、`pid`）供 `systemd-journald` 收集解析。
+    - 內建僅限本機 loopback（`127.0.0.1:8099`，不對外曝露）的 `/healthz` HTTP 探針，即時回報受管進程存活狀態（全數存活 HTTP `200` / 異常降級 HTTP `503`）與 `skills.lock` 摘要。
+  - **A2 — Git 雙軌提交隔離與推送守門員**：
+    - 新增 `scripts/git_dual_track_guard.py`，提交前自動檢查未解決衝突標記、私鑰憑證洩露、Conventional Commits 格式及跨平台 Windows 絕對路徑。
+    - 修改 `deploy/gcp-e2-micro/sync_buzz_mine_github.py`，雲端自動同步固定提交至 `sync/auto` 分支，合併開發分支改採快轉／無衝突中止保護，徹底隔離後台開發主線 (`feature/custom-local-core`)。
+  - **A3 — `skills.lock` 技能版本與雜湊鎖定**：
+    - 新增 `scripts/skills_lock.py` 並生成 `skills/skills.lock`，計算跨平台一致的 SHA-256 技能內容雜湊；第一期以非阻斷警告模式掛載至 GCP 守護總管與 `/healthz`。
+  - **B1 / B5 前台遺留瑕疵修復**：
+    - 修復 `obsidian_writer.mjs` `error.message` 拼寫錯誤、`resilient_sync.mjs` 支援自訂 `writer` 注入並修正目錄路徑呼叫、`test_resilient_sync.mjs` 跨平台暫存與 `failCount: 0` 判斷問題，以及 `qa-guard/acceptance_gate.py` Markdown 表格解析與無 `cargo` 雲端環境相容性。
+- **檔案清單 (File Inventory)**：
+  - **新增 (Added)**：
+    - `scripts/skills_lock.py`：技能版本與雜湊鎖定產生／驗證工具
+    - `skills/skills.lock`：現有技能庫 SHA-256 鎖定清單
+    - `scripts/git_dual_track_guard.py`：Git 雙軌提交與安全檢查守門員
+    - `deploy/gcp-e2-micro/tests/test_backend_a1_a2_a3.py`：A1 / A2 / A3 自動化單元測試套件
+  - **修改 (Modified)**：
+    - `deploy/gcp-e2-micro/gcp_buzz_fleet_supervisor.py`：JSON Lines 日誌、`/healthz` 探針、`skills.lock` 週期巡檢與 Windows 測試相容
+    - `deploy/gcp-e2-micro/buzz-gcp-fleet.service`：補齊 `/healthz` 與 `sync/auto` 環境變數設定
+    - `deploy/gcp-e2-micro/sync_buzz_mine_github.py`：切換至 `sync/auto` 雙軌分支並整合 `git_dual_track_guard`
+    - `skills/obsidian-digest-sync/obsidian_writer.mjs`、`resilient_sync.mjs`、`test_resilient_sync.mjs`：修復拼寫、寫入器注入與跨平台測試
+    - `skills/qa-guard/acceptance_gate.py`：修復表格解析、跨平台路徑與無 `cargo` 環境相容檢查
+    - `README.md`：記錄 Phase 89 後台架構強化與交付清單
+
 ---
 
 <p align="center">
