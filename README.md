@@ -1847,6 +1847,30 @@ just reset          # ⚠️  Wipe data + recreate
     - `skills/qa-guard/acceptance_gate.py`：修復表格解析、跨平台路徑與無 `cargo` 環境相容檢查
     - `README.md`：記錄 Phase 89 後台架構強化與交付清單
 
+### [Phase 90] GCP 日誌本機橋接、B3 上下文注入協議與 Workflow Cron 排程追趕 (2026-11-26)
+- **本機 UI 日誌同步橋接、任務上下文自動注入與重啟 30s 漏跑追趕落地**：
+  - **GCP 特工日誌本機橋接**：
+    - 擴充 `deploy/gcp-e2-micro/gcp_buzz_fleet_supervisor.py` 支援 `/logs` 與 `/logs/<pubkey_or_name>` 本機探針端點，並建立 `<pubkey>__<relay_sha256>.log` 對齊檔名別名。
+    - 新增 `scripts/gcp_agent_log_bridge.py`，透過單次批次 SSH 將 GCP 9 位特工與守護日誌同步至本機 `%APPDATA%\xyz.block.buzz.app\agents\logs\`，支援單次 (`--once`) 與常駐背景輪詢 (`--daemon`)。
+  - **Workflow Cron 排程器與漏跑追趕 (`buzz-kind-40099-scheduler`)**：
+    - 針對 `Kind 40099` 與 `KIND_SYSTEM_MESSAGE` 撞號風險，新增 `crates/buzz-agent/src/triggers/workflow_scheduler.rs`（預設安全常數 `KIND_WORKFLOW_CRON_TRIGGER = 40098`，保留 `40099` 相容常數），實作 `SchedulerPort`、狀態持久化、重啟 30 秒內漏跑追趕及 10k channels `< 200ms` 觸發評估。
+    - 新增執行期守護模組 `scripts/workflow_cron_scheduler.py` 並掛載至 GCP 總管與 `/healthz`。
+  - **B3 任務啟動上下文注入協議**：
+    - 新增 Rust 核心模組 `crates/buzz-agent/src/context_injection.rs` 並掛載至 `crates/buzz-agent/src/lib.rs` `session/new` 流程，自動讀取 `core-memory.md`、`wiki/01-Cold-Memory/INDEX.md`、`wiki/_INDEX_GAP_REPORT.md` 與 `PLANS/_TEMPLATES/ACCEPTANCE_*.md`。
+    - 新增 `scripts/context_injector.py` 並整合進 `gcp_buzz_fleet_supervisor.py` 的特工啟動環境，使 GCP 無需重編譯 Rust 即刻對 9 位特工生效。
+- **檔案清單 (File Inventory)**：
+  - **新增 (Added)**：
+    - `scripts/gcp_agent_log_bridge.py`：GCP → 本機 Buzz Desktop UI 特工日誌同步橋接工具
+    - `scripts/workflow_cron_scheduler.py`：GCP 執行期排程狀態機與 30 秒漏跑追趕守護器
+    - `scripts/context_injector.py`：GCP 執行期 B3 上下文與格式約束動態注入器
+    - `crates/buzz-agent/src/context_injection.rs`：B3 上下文注入管線 Rust 核心實作與單元測試
+    - `crates/buzz-agent/src/triggers/workflow_scheduler.rs`：Workflow Cron 排程與漏跑追趕 Rust 核心實作與 10k 效能基準測試
+  - **修改 (Modified)**：
+    - `crates/buzz-agent/src/lib.rs`：掛載 `context_injection` 與 `triggers::workflow_scheduler` 並於 `session/new` 自動注入上下文
+    - `deploy/gcp-e2-micro/gcp_buzz_fleet_supervisor.py`：整合 `/logs` 端點、日誌符號對齊、B3 上下文即時注入與排程追趕摘要
+    - `deploy/gcp-e2-micro/tests/test_backend_a1_a2_a3.py`：擴充 B3、排程追趕、日誌橋接與 `/logs` 端點單元測試
+    - `README.md`：記錄 Phase 90 後台代工第二階段交付清單
+
 ---
 
 <p align="center">

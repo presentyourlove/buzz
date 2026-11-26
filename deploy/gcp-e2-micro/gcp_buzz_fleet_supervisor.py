@@ -18,6 +18,7 @@ try:
 except ImportError:
     fcntl = None  # Windows 開發與單元測試環境容錯
 
+import hashlib
 import json
 import os
 import shutil
@@ -26,6 +27,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.parse
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -44,9 +46,12 @@ RELAY_URL = os.environ.get("BUZZ_RELAY_URL", "wss://presentyourlove.communities.
 
 DEFAULT_HEALTHZ_HOST = "127.0.0.1"
 DEFAULT_HEALTHZ_PORT = 8099
+DEFAULT_LOG_TAIL_LINES = 200
+MAX_LOG_TAIL_LINES = 1000
 HEALTHZ_HOST = os.environ.get("BUZZ_HEALTHZ_HOST", DEFAULT_HEALTHZ_HOST)
 HEALTHZ_PORT = int(os.environ.get("BUZZ_HEALTHZ_PORT", str(DEFAULT_HEALTHZ_PORT)))
 SKILLS_LOCK_CHECK_INTERVAL_SECS = 300
+WORKFLOW_SCHEDULER_STATE_PATH = BUZZ_ROOT / "data/triggers/workflow_cron_state.json"
 SUPERVISOR_START_TIME = time.time()
 
 BIN_ACP = shutil.which("buzz-acp") or "/usr/local/bin/buzz-acp"
@@ -59,6 +64,8 @@ COMPOSITE_MCP_SH = BUZZ_ROOT / "tools/buzz-composite-mcp.sh"
 _running_procs: dict[str, dict] = {}
 _stopping = False
 _skills_lock_status: dict = {"status": "unchecked", "valid": True, "total_skills": 0}
+_context_injection_status: dict[str, dict] = {}
+_workflow_scheduler = None
 _healthz_server: Optional[ThreadingHTTPServer] = None
 
 
@@ -142,6 +149,12 @@ def build_health_payload(
             "uptime_secs": round(max(0.0, now - float(info.get("last_start", now))), 1),
         }
 
+    scheduler_summary = (
+        _workflow_scheduler.get_summary()
+        if _workflow_scheduler is not None
+        else {"event_kind": 40098, "registered_jobs": 0, "total_catchups": 0}
+    )
+
     status_code = 200 if all_alive else 503
     payload = {
         "status": "healthy" if all_alive else "degraded",
@@ -151,9 +164,79 @@ def build_health_payload(
         "managed_count": len(proc_details),
         "alive_count": sum(1 for v in proc_details.values() if v["alive"]),
         "skills_lock": lock_info,
+        "context_injection": {
+            "enabled": True,
+            "injected_agents": len(_context_injection_status),
+        },
+        "scheduler": scheduler_summary,
         "processes": proc_details,
     }
     return status_code, payload
+
+
+def list_log_files(log_dir: Path = LOG_DIR) -> list[dict]:
+    """列出受管日誌目錄內的 *.log 檔案摘要"""
+    if not log_dir.is_dir():
+        return []
+    items: list[dict] = []
+    for p in sorted(log_dir.glob("*.log"), key=lambda x: x.name):
+        if p.is_symlink():
+            continue
+        try:
+            st = p.stat()
+            items.append({
+                "name": p.name,
+                "size_bytes": st.st_size,
+                "updated_at": datetime.fromtimestamp(st.st_mtime, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            })
+        except OSError:
+            continue
+    return items
+
+
+def read_agent_log_tail(target: str, lines: int = DEFAULT_LOG_TAIL_LINES, log_dir: Path = LOG_DIR) -> Optional[dict]:
+    """依據檔案名稱、pubkey 或特工名稱安全讀取日誌尾端（防路徑穿越）"""
+    safe_target = Path(target).name
+    if not safe_target or safe_target in (".", ".."):
+        return None
+    line_limit = max(1, min(int(lines), MAX_LOG_TAIL_LINES))
+
+    candidates = [
+        log_dir / safe_target,
+        log_dir / f"{safe_target}.log",
+        log_dir / f"{safe_target}__gcp.log",
+    ]
+    # 也支援以 agent-<name> 或 <name> 查詢對應進程的 log_path
+    norm = safe_target.lower().removeprefix("agent-")
+    for proc_key, info in _running_procs.items():
+        if proc_key.lower().removeprefix("agent-") == norm and info.get("log_path"):
+            candidates.insert(0, Path(info["log_path"]))
+
+    chosen = next((c for c in candidates if c.is_file()), None)
+    if chosen is None:
+        return None
+
+    content_lines = chosen.read_text(encoding="utf-8", errors="replace").splitlines()
+    tail_lines = content_lines[-line_limit:]
+    return {
+        "file": chosen.name,
+        "total_lines": len(content_lines),
+        "returned_lines": len(tail_lines),
+        "lines": tail_lines,
+    }
+
+
+def ensure_desktop_log_alias(pubkey: str, relay_url: str, gcp_log_path: Path, log_dir: Path = LOG_DIR) -> Optional[Path]:
+    """建立 <pubkey>__<sha256(relay_url)>.log 符號連結，對齊 Buzz Desktop storage.rs"""
+    relay_hash = hashlib.sha256((relay_url or RELAY_URL).strip().encode("utf-8")).hexdigest()
+    alias_path = log_dir / f"{pubkey}__{relay_hash}.log"
+    if alias_path.exists() or alias_path.is_symlink():
+        return alias_path
+    try:
+        alias_path.symlink_to(gcp_log_path.name)
+        return alias_path
+    except Exception:
+        return None
 
 
 class _ReusableThreadingHTTPServer(ThreadingHTTPServer):
@@ -163,18 +246,38 @@ class _ReusableThreadingHTTPServer(ThreadingHTTPServer):
 
 def _make_healthz_handler():
     class HealthzHandler(BaseHTTPRequestHandler):
-        def do_GET(self):  # noqa: N802
-            if self.path not in ("/healthz", "/health"):
-                self.send_response(404)
-                self.end_headers()
-                return
-            code, payload = build_health_payload()
+        def _send_json(self, code: int, payload: dict):
             body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             self.send_response(code)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+
+        def do_GET(self):  # noqa: N802
+            parsed = urllib.parse.urlparse(self.path)
+            if parsed.path in ("/healthz", "/health"):
+                code, payload = build_health_payload()
+                self._send_json(code, payload)
+                return
+            if parsed.path == "/logs":
+                self._send_json(200, {"log_dir": str(LOG_DIR), "files": list_log_files(LOG_DIR)})
+                return
+            if parsed.path.startswith("/logs/"):
+                target = urllib.parse.unquote(parsed.path[len("/logs/"):])
+                qs = urllib.parse.parse_qs(parsed.query)
+                try:
+                    lines = int((qs.get("lines") or [str(DEFAULT_LOG_TAIL_LINES)])[0])
+                except ValueError:
+                    lines = DEFAULT_LOG_TAIL_LINES
+                tail = read_agent_log_tail(target, lines=lines, log_dir=LOG_DIR)
+                if tail is None:
+                    self._send_json(404, {"error": f"找不到日誌: {target}"})
+                else:
+                    self._send_json(200, tail)
+                return
+            self.send_response(404)
+            self.end_headers()
 
         def log_message(self, format: str, *args):  # noqa: A002
             # 關閉 BaseHTTPRequestHandler 預設純文字 stderr 輸出，維持 journald JSON Lines 純淨
@@ -277,12 +380,29 @@ def build_agent_specs() -> list[dict]:
                 merged_env.setdefault("OPENAI_COMPAT_MODEL", model)
 
         # e2-micro (1GB RAM) 極致省記憶體覆寫設定
+        agent_name = rec.get("name") or rec.get("display_name") or pubkey[:8]
         merged_env["BUZZ_PRIVATE_KEY"] = priv_nsec
         merged_env["BUZZ_RELAY_URL"] = rec.get("relay_url") or RELAY_URL
         if rec.get("auth_tag"):
             merged_env["BUZZ_AUTH_TAG"] = rec["auth_tag"]
-        if rec.get("system_prompt"):
-            merged_env["BUZZ_ACP_SYSTEM_PROMPT"] = rec["system_prompt"]
+
+        base_prompt = rec.get("system_prompt") or ""
+        scripts_dir = str(BUZZ_ROOT / "scripts")
+        if scripts_dir not in sys.path:
+            sys.path.insert(0, scripts_dir)
+        try:
+            from context_injector import inject_system_prompt  # type: ignore
+
+            enriched_prompt, ctx_meta = inject_system_prompt(
+                base_prompt, agent_name, BUZZ_ROOT, OBSIDIAN_ROOT, DOT_BUZZ_DIR
+            )
+            _context_injection_status[agent_name] = ctx_meta
+            if enriched_prompt:
+                merged_env["BUZZ_ACP_SYSTEM_PROMPT"] = enriched_prompt
+        except Exception:
+            if base_prompt:
+                merged_env["BUZZ_ACP_SYSTEM_PROMPT"] = base_prompt
+
         merged_env["BUZZ_ACP_TURN_LIVENESS_SECS"] = "15"
         merged_env["BUZZ_ACP_IDLE_TIMEOUT"] = "120"
         merged_env["BUZZ_ACP_MAX_TURN_DURATION"] = "1800"
@@ -290,7 +410,7 @@ def build_agent_specs() -> list[dict]:
         merged_env["CARGO_BUILD_JOBS"] = "1"
 
         specs.append({
-            "name": rec.get("name") or rec.get("display_name") or pubkey[:8],
+            "name": agent_name,
             "pubkey": pubkey,
             "priv_nsec": priv_nsec,
             "model": model,
@@ -381,6 +501,27 @@ def main():
     base_env = load_global_env()
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     refresh_skills_lock_status(BUZZ_ROOT)
+
+    global _workflow_scheduler
+    scripts_dir = str(BUZZ_ROOT / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    try:
+        from workflow_cron_scheduler import RuntimeWorkflowScheduler  # type: ignore
+
+        _workflow_scheduler = RuntimeWorkflowScheduler(WORKFLOW_SCHEDULER_STATE_PATH)
+        _workflow_scheduler.register_job(
+            "gcp-fleet-hourly-sync",
+            "0 36 * * * *",
+            "h=5ca019f6-1a27-592a-b015-4baf0eb33572",
+            interval_secs=3600,
+        )
+        caught = _workflow_scheduler.evaluate_due(is_catchup=True)
+        if caught:
+            log(f"⏰ 重啟 30s 視窗追趕 {len(caught)} 個漏跑排程", component="scheduler", extra={"caught": caught})
+    except Exception as exc:
+        log(f"⚠️ 初始化執行期排程追趕器異常: {exc}", level="WARN", component="scheduler")
+
     start_healthz_server(HEALTHZ_HOST, HEALTHZ_PORT)
     last_skills_check = time.time()
 
@@ -439,14 +580,16 @@ def main():
         log(f"準備啟動 {len(specs)} 位特工 (單例按需喚醒模式 --agents 1)...")
         for spec in specs:
             cmd, agent_env = build_agent_cmd(spec, mcp_cmd)
+            gcp_log = LOG_DIR / f"{spec['pubkey']}__gcp.log"
             spawn_managed(
                 f"agent-{spec['name'].lower()}",
                 cmd,
                 agent_env,
                 BUZZ_ROOT,
-                LOG_DIR / f"{spec['pubkey']}__gcp.log",
+                gcp_log,
                 spec_sig=_spec_signature(spec),
             )
+            ensure_desktop_log_alias(spec["pubkey"], agent_env["BUZZ_RELAY_URL"], gcp_log, LOG_DIR)
             time.sleep(1.5)
 
     last_cfg_mtime = MANAGED_AGENTS_PATH.stat().st_mtime if MANAGED_AGENTS_PATH.exists() else 0.0
@@ -455,6 +598,8 @@ def main():
     log("🛡️ GCP e2-micro 蜂群總管已進入 24/7 常駐守護迴圈。")
     while not _stopping:
         time.sleep(10)
+        if _workflow_scheduler is not None:
+            _workflow_scheduler.evaluate_due(is_catchup=False)
         if time.time() - last_skills_check >= SKILLS_LOCK_CHECK_INTERVAL_SECS:
             refresh_skills_lock_status(BUZZ_ROOT)
             last_skills_check = time.time()

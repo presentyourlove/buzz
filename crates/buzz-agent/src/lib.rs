@@ -9,6 +9,7 @@ mod catalog;
 mod checkpoint;
 mod compaction;
 pub mod config;
+pub mod context_injection;
 mod daemon;
 mod daemon_dispatch;
 mod daemon_lock;
@@ -51,6 +52,7 @@ pub mod triggers {
     pub mod scheduler;
     pub mod trigger_registry;
     pub mod types;
+    pub mod workflow_scheduler;
 
     pub use self::condition::{
         AtomicCondition, ComparisonOperator, Condition, ConditionEvaluator, ConditionNode,
@@ -648,6 +650,7 @@ async fn session_new(app: &Arc<App>, id: Value, params: Value, wire_tx: &WireSen
         } else {
             format!("{base}\n\n{hints_text}")
         };
+        let prompt = context_injection::enrich_system_prompt_if_available(&prompt, std::path::Path::new(&p.cwd));
         // Reject combined prompts exceeding 512KB.
         if prompt.len() > MAX_SYSTEM_PROMPT_BYTES {
             return reject(

@@ -27,6 +27,9 @@ for p in (str(SCRIPTS_DIR), str(GCP_DEPLOY_DIR)):
 import gcp_buzz_fleet_supervisor as supervisor  # noqa: E402
 import git_dual_track_guard as git_guard  # noqa: E402
 import skills_lock  # noqa: E402
+import context_injector  # noqa: E402
+import workflow_cron_scheduler as wf_sched  # noqa: E402
+import gcp_agent_log_bridge as log_bridge  # noqa: E402
 
 
 class _FakeProc:
@@ -165,3 +168,95 @@ def test_a3_skills_lock_generate_verify_and_drift():
         (new_skill / "index.mjs").write_text("console.log(1)\n", encoding="utf-8")
         untracked_res = skills_lock.verify_lock(root)
         assert "new-skill" in untracked_res["untracked"]
+
+
+def test_b3_context_injector_and_dedup():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        obs = root / "obs"
+        (obs / "wiki" / "00-Core-Memory").mkdir(parents=True)
+        (obs / "wiki" / "01-Cold-Memory").mkdir(parents=True)
+        (root / "PLANS" / "_TEMPLATES").mkdir(parents=True)
+
+        (obs / "wiki" / "00-Core-Memory" / "core-memory.md").write_text("繁體中文鐵律", encoding="utf-8")
+        (obs / "wiki" / "01-Cold-Memory" / "INDEX.md").write_text("- [[doc1]]", encoding="utf-8")
+        (obs / "wiki" / "_INDEX_GAP_REPORT.md").write_text("GAP-01", encoding="utf-8")
+        (root / "PLANS" / "_TEMPLATES" / "ACCEPTANCE_ENGINEERING.md").write_text("單元測試全綠", encoding="utf-8")
+
+        enriched, meta = context_injector.inject_system_prompt("我是 Pollen", "Pollen", root, obs, root / ".buzz")
+        assert meta["role"] == "Engineer"
+        assert meta["core_memory_loaded"] is True
+        assert meta["wiki_index_loaded"] is True
+        assert meta["gap_report_loaded"] is True
+        assert "繁體中文鐵律" in enriched
+        assert "[[doc1]]" in enriched
+        assert "GAP-01" in enriched
+        assert "單元測試全綠" in enriched
+
+        # 冪等去重驗證
+        again, meta2 = context_injector.inject_system_prompt(enriched, "Pollen", root, obs, root / ".buzz")
+        assert meta2.get("dedup_skipped") is True
+        assert again == enriched
+
+
+def test_workflow_cron_scheduler_catchup():
+    with tempfile.TemporaryDirectory() as tmp:
+        state_path = Path(tmp) / "wf_state.json"
+        s1 = wf_sched.RuntimeWorkflowScheduler(state_path, started_at=1000.0)
+        s1.register_job("hourly-sync", "0 36 * * * *", "h=5ca019f6", interval_secs=300, now_ts=1000.0)
+        assert s1.evaluate_due(now_ts=1200.0) == []
+
+        # 模擬重啟於 1750s（漏跑了 1300s 排程），10 秒內執行追趕
+        s2 = wf_sched.RuntimeWorkflowScheduler(state_path, started_at=1750.0)
+        caught = s2.evaluate_due(now_ts=1760.0, is_catchup=True)
+        assert len(caught) == 1
+        assert caught[0]["missed_catchup"] is True
+        assert caught[0]["event_kind"] == wf_sched.KIND_WORKFLOW_CRON_TRIGGER
+        assert caught[0]["next_run_ts"] == 1900.0
+
+
+def test_gcp_log_bridge_and_http_logs_endpoint():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        agents_dir = root / "agents"
+        logs_dir = agents_dir / "logs"
+        logs_dir.mkdir(parents=True)
+
+        fake_pubkey = "5ef9a934c33b784684cded5768e9bdd6dc7ff7274db79870aef6a9c846bf2d4a"
+        (agents_dir / "managed-agents.json").write_text(
+            json.dumps([{"name": "Fizz", "pubkey": fake_pubkey, "relay_url": log_bridge.DEFAULT_RELAY_URL}]),
+            encoding="utf-8",
+        )
+        (logs_dir / f"{fake_pubkey}__gcp.log").write_text("line1\nline2\nline3\n", encoding="utf-8")
+
+        # 測試 parse_remote_bundle 與 relay hash
+        bundle = f"===BUZZ_LOG_FILE:{fake_pubkey}__gcp.log===\nhello\nworld\n"
+        parsed = log_bridge.parse_remote_bundle(bundle)
+        assert parsed[f"{fake_pubkey}__gcp.log"] == "hello\nworld\n"
+        relay_hash = log_bridge.compute_relay_hash(log_bridge.DEFAULT_RELAY_URL)
+        assert relay_hash.startswith("085cb2247d513260")
+
+        # 測試 supervisor HTTP /logs 與 /logs/<target>
+        old_log_dir = supervisor.LOG_DIR
+        old_procs = supervisor._running_procs
+        supervisor.LOG_DIR = logs_dir
+        supervisor._running_procs = {
+            "agent-fizz": {"proc": _FakeProc(999, None), "restarts": 0, "last_start": 100.0, "log_path": logs_dir / f"{fake_pubkey}__gcp.log"}
+        }
+        server = supervisor.start_healthz_server(host="127.0.0.1", port=0)
+        assert server is not None
+        try:
+            port = server.server_address[1]
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/logs", timeout=3) as r1:
+                assert r1.status == 200
+                list_data = json.loads(r1.read().decode("utf-8"))
+                assert any(f["name"] == f"{fake_pubkey}__gcp.log" for f in list_data["files"])
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/logs/fizz?lines=2", timeout=3) as r2:
+                assert r2.status == 200
+                tail_data = json.loads(r2.read().decode("utf-8"))
+                assert tail_data["lines"] == ["line2", "line3"]
+        finally:
+            supervisor.LOG_DIR = old_log_dir
+            supervisor._running_procs = old_procs
+            server.shutdown()
+            server.server_close()
