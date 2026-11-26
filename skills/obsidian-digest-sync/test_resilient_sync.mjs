@@ -5,6 +5,7 @@
  * 1. 模擬網路錯誤：前 2 次失敗，第 3 次成功 → 驗證指數退避重試
  * 2. 相同內容再次同步 → 驗證冪等性跳過
  * 3. 內容變更後同步 → 驗證偵測變更並重新同步
+ * 4. 持久化索引驗證 (新實例載入舊索引 → 仍能跳過)
  * 
  * 使用方式：
  *   node test_resilient_sync.mjs
@@ -112,19 +113,21 @@ async function runTests() {
 
   // -----------------------------------------------------------
   // 測試 1：瞬態失敗重試 (Mock Writer 失敗 2 次，第 3 次成功)
-  // 使用 syncFile 介面，建立暫存檔
   // -----------------------------------------------------------
   console.log('┌────────────────────────────────────────────────────────────┐');
   console.log('│ 測試 1：瞬態失敗重試 (前 2 次失敗，第 3 次成功)             │');
   console.log('└────────────────────────────────────────────────────────────┘\n');
 
+  // 清理舊索引
+  await fs.promises.rm('/tmp/test-resilient-sync-1', { recursive: true, force: true }).catch(() => {});
+  
   const mockWriter1 = new MockFailingWriter({ failCount: 2, delayMs: 5 });
   const syncer1 = createResilientSync({
     writer: mockWriter1,
     maxRetries: 5,
-    baseDelayMs: 50,      // 短延遲加快測試
+    baseDelayMs: 50,
     maxDelayMs: 500,
-    jitterFactor: 0.1,    // 低抖動便於觀察
+    jitterFactor: 0.1,
     indexDir: '/tmp/test-resilient-sync-1'
   });
 
@@ -139,16 +142,15 @@ async function runTests() {
   const duration1 = Date.now() - startTime1;
 
   console.log(`\n📊 測試 1 結果:`);
-  console.log(`   同步成功: ${result1[0]?.success}`);
-  console.log(`   跳過同步: ${result1[0]?.skipped}`);
-  console.log(`   嘗試次數: ${result1[0]?.attempts}`);
+  console.log(`   同步成功: ${result1.success}`);
+  console.log(`   跳過同步: ${result1.skipped}`);
+  console.log(`   嘗試次數: ${result1.attempts}`);
   console.log(`   總耗時: ${duration1}ms`);
   console.log(`   重試統計:`, syncer1.retryManager.getStats());
 
   // 驗證：應該有 3 次嘗試 (1 次初始 + 2 次重試)
-  const stats1 = syncer1.retryManager.getStats();
-  const test1Passed = result1[0]?.success === true && result1[0]?.attempts >= 3;
-  console.log(`   判定: ${test1Passed ? '✅ 通過' : '❌ 失敗'} (預期: 成功、≥3 次嘗試)`);
+  const test1Passed = result1.success === true && result1.attempts >= 3 && result1.skipped === false;
+  console.log(`   判定: ${test1Passed ? '✅ 通過' : '❌ 失敗'} (預期: 成功、≥3 次嘗試、skipped=false)`);
   if (!test1Passed) allPassed = false;
 
   // 清理暫存檔
@@ -161,12 +163,13 @@ async function runTests() {
   console.log('│ 測試 2：冪等性驗證 (相同內容再次同步 → 應跳過)             │');
   console.log('└────────────────────────────────────────────────────────────┘\n');
 
-  const mockWriter2 = new MockFailingWriter({ failCount: 0, delayMs: 5 }); // 不失敗
+  // 使用相同的 indexDir 以共享冪等性索引
+  const mockWriter2 = new MockFailingWriter({ failCount: 0, delayMs: 5 });
   const syncer2 = createResilientSync({
     writer: mockWriter2,
     maxRetries: 3,
     baseDelayMs: 50,
-    indexDir: '/tmp/test-resilient-sync-1'  // 相同索引目錄 → 共享冪等性索引
+    indexDir: '/tmp/test-resilient-sync-1'  // 相同索引目錄
   });
 
   // 建立暫存檔 (相同內容)
@@ -178,11 +181,11 @@ async function runTests() {
   });
 
   console.log(`\n📊 測試 2 結果:`);
-  console.log(`   同步成功: ${result2[0]?.success}`);
-  console.log(`   跳過同步: ${result2[0]?.skipped}`);
+  console.log(`   同步成功: ${result2.success}`);
+  console.log(`   跳過同步: ${result2.skipped}`);
   console.log(`   寫入器呼叫次數: ${mockWriter2.callCount}`);
 
-  const test2Passed = result2[0]?.success === true && result2[0]?.skipped === true && mockWriter2.callCount === 0;
+  const test2Passed = result2.success === true && result2.skipped === true && mockWriter2.callCount === 0;
   console.log(`   判定: ${test2Passed ? '✅ 通過' : '❌ 失敗'} (預期: 成功、skipped=true、writer 未被呼叫)`);
   if (!test2Passed) allPassed = false;
 
@@ -214,11 +217,11 @@ async function runTests() {
   });
 
   console.log(`\n📊 測試 3 結果:`);
-  console.log(`   同步成功: ${result3[0]?.success}`);
-  console.log(`   跳過同步: ${result3[0]?.skipped}`);
+  console.log(`   同步成功: ${result3.success}`);
+  console.log(`   跳過同步: ${result3.skipped}`);
   console.log(`   寫入器呼叫次數: ${mockWriter3.callCount}`);
 
-  const test3Passed = result3[0]?.success === true && result3[0]?.skipped === false && mockWriter3.callCount === 1;
+  const test3Passed = result3.success === true && result3.skipped === false && mockWriter3.callCount === 1;
   console.log(`   判定: ${test3Passed ? '✅ 通過' : '❌ 失敗'} (預期: 成功、skipped=false、writer 被呼叫 1 次)`);
   if (!test3Passed) allPassed = false;
 
@@ -249,11 +252,11 @@ async function runTests() {
   });
 
   console.log(`\n📊 測試 4 結果:`);
-  console.log(`   同步成功: ${result4[0]?.success}`);
-  console.log(`   跳過同步: ${result4[0]?.skipped}`);
+  console.log(`   同步成功: ${result4.success}`);
+  console.log(`   跳過同步: ${result4.skipped}`);
   console.log(`   寫入器呼叫次數: ${mockWriter4.callCount}`);
 
-  const test4Passed = result4[0]?.success === true && result4[0]?.skipped === true && mockWriter4.callCount === 0;
+  const test4Passed = result4.success === true && result4.skipped === true && mockWriter4.callCount === 0;
   console.log(`   判定: ${test4Passed ? '✅ 通過' : '❌ 失敗'} (預期: 成功、skipped=true、writer 未被呼叫)`);
   if (!test4Passed) allPassed = false;
 
