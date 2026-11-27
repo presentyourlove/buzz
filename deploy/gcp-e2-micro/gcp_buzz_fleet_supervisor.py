@@ -52,6 +52,8 @@ HEALTHZ_HOST = os.environ.get("BUZZ_HEALTHZ_HOST", DEFAULT_HEALTHZ_HOST)
 HEALTHZ_PORT = int(os.environ.get("BUZZ_HEALTHZ_PORT", str(DEFAULT_HEALTHZ_PORT)))
 SKILLS_LOCK_CHECK_INTERVAL_SECS = 300
 WORKFLOW_SCHEDULER_STATE_PATH = BUZZ_ROOT / "data/triggers/workflow_cron_state.json"
+MCP_HEALTH_CACHE_PATH = Path(os.environ.get("BUZZ_MCP_HEALTH_PATH", "/tmp/buzz_mcp_health.json"))
+MCP_DEV_BIN = shutil.which("buzz-dev-mcp") or "/usr/local/bin/buzz-dev-mcp"
 SUPERVISOR_START_TIME = time.time()
 
 BIN_ACP = shutil.which("buzz-acp") or "/usr/local/bin/buzz-acp"
@@ -67,6 +69,7 @@ _skills_lock_status: dict = {"status": "unchecked", "valid": True, "total_skills
 _context_injection_status: dict[str, dict] = {}
 _workflow_scheduler = None
 _healthz_server: Optional[ThreadingHTTPServer] = None
+_mcp_probe_cache: dict = {"ts": 0.0, "result": None}
 
 
 def log(
@@ -126,13 +129,106 @@ def refresh_skills_lock_status(repo_root: Path = BUZZ_ROOT) -> dict:
     return _skills_lock_status
 
 
+def _probe_buzz_dev_mcp_handshake(mcp_bin: str = MCP_DEV_BIN) -> tuple[bool, str]:
+    """對 buzz-dev-mcp 執行輕量級 MCP initialize 握手探針"""
+    if not Path(mcp_bin).exists():
+        return False, f"binary_not_found:{mcp_bin}"
+    try:
+        init_req = json.dumps({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+                "protocolVersion": "2024-11-05",
+                "capabilities": {},
+                "clientInfo": {"name": "buzz-healthz-probe", "version": "1.0.0"},
+            },
+        }) + "\n"
+        res = subprocess.run(
+            [mcp_bin],
+            input=init_req,
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+        for line in res.stdout.splitlines():
+            if '"result"' in line and '"serverInfo"' in line:
+                return True, "handshake_ok"
+        return False, f"unexpected_output(rc={res.returncode})"
+    except Exception as exc:
+        return False, f"probe_error:{exc}"
+
+
+def check_mcp_health(
+    cache_path: Path = MCP_HEALTH_CACHE_PATH,
+    mcp_bin: str = MCP_DEV_BIN,
+    composite_script: Path = BUZZ_ROOT / "tools/buzz-composite-mcp.mjs",
+) -> dict:
+    """讀取 MCP 韌性層健康探針快取，並在無快取時執行輕量握手探針"""
+    now = time.time()
+    snapshot: Optional[dict] = None
+    if cache_path.is_file():
+        try:
+            age_secs = now - cache_path.stat().st_mtime
+            data = json.loads(cache_path.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and age_secs < 300:
+                snap_pid = data.get("pid")
+                pid_alive = True
+                if snap_pid:
+                    try:
+                        os.kill(int(snap_pid), 0)
+                    except OSError:
+                        pid_alive = False
+                elif not data.get("mcp_connected"):
+                    pid_alive = False
+                if pid_alive:
+                    snapshot = data
+        except Exception:
+            snapshot = None
+
+    if snapshot is not None:
+        connected = bool(snapshot.get("mcp_connected", False)) and snapshot.get("circuit_state") != "open"
+        return {
+            "mcp_connected": connected,
+            "source": "live_cache",
+            "circuit_state": snapshot.get("circuit_state", "closed"),
+            "respawn_count": int(snapshot.get("respawn_count", 0)),
+            "consecutive_failures": int(snapshot.get("consecutive_failures", 0)),
+            "cached_tools_count": int(snapshot.get("cached_tools_count", 0)),
+            "last_handshake_at": snapshot.get("last_handshake_at"),
+            "updated_at": snapshot.get("updated_at"),
+        }
+
+    # 若尚無即時快取（例如剛開機尚未喚醒任何特工），每 60 秒執行一次輕量級探針
+    cached_ts = float(_mcp_probe_cache.get("ts") or 0.0)
+    if _mcp_probe_cache.get("result") is not None and (now - cached_ts) < 60.0:
+        return _mcp_probe_cache["result"]
+
+    composite_ready = composite_script.is_file()
+    ok, detail = _probe_buzz_dev_mcp_handshake(mcp_bin)
+    result = {
+        "mcp_connected": bool(ok and composite_ready),
+        "source": "startup_probe",
+        "circuit_state": "closed" if ok else "open",
+        "detail": detail,
+        "composite_script_ready": composite_ready,
+        "checked_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+    _mcp_probe_cache["ts"] = now
+    _mcp_probe_cache["result"] = result
+    return result
+
+
 def build_health_payload(
     procs_map: Optional[dict[str, dict]] = None,
     lock_status: Optional[dict] = None,
+    mcp_health: Optional[dict] = None,
 ) -> tuple[int, dict]:
     """建構 /healthz JSON 回應主體與 HTTP 狀態碼 (200 healthy / 503 degraded)"""
     procs = _running_procs if procs_map is None else procs_map
     lock_info = _skills_lock_status if lock_status is None else lock_status
+    mcp_info = check_mcp_health() if mcp_health is None else mcp_health
     now = time.time()
 
     proc_details: dict[str, dict] = {}
@@ -155,14 +251,17 @@ def build_health_payload(
         else {"event_kind": 40098, "registered_jobs": 0, "total_catchups": 0}
     )
 
-    status_code = 200 if all_alive else 503
+    mcp_connected = bool(mcp_info.get("mcp_connected", False))
+    status_code = 200 if (all_alive and mcp_connected) else 503
     payload = {
-        "status": "healthy" if all_alive else "degraded",
+        "status": "healthy" if (all_alive and mcp_connected) else "degraded",
         "service": "buzz-gcp-fleet",
         "ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "supervisor_uptime_secs": round(max(0.0, now - SUPERVISOR_START_TIME), 1),
         "managed_count": len(proc_details),
         "alive_count": sum(1 for v in proc_details.values() if v["alive"]),
+        "mcp_connected": mcp_connected,
+        "mcp_resilience": mcp_info,
         "skills_lock": lock_info,
         "context_injection": {
             "enabled": True,
@@ -335,6 +434,7 @@ def load_global_env() -> dict:
     env["OBSIDIAN_ROOT"] = str(OBSIDIAN_ROOT)
     env["BUZZ_APPDATA_DIR"] = str(AGENTS_BASE_DIR)
     env["BUZZ_DISABLE_BROWSER_POOL"] = "1"
+    env["PLAYWRIGHT_DRIVER_PATH"] = "/tmp/disabled_playwright_driver"
     env["CARGO_BUILD_JOBS"] = "1"
     env["NODE_OPTIONS"] = "--max-old-space-size=96"
     return env
@@ -406,7 +506,9 @@ def build_agent_specs() -> list[dict]:
         merged_env["BUZZ_ACP_TURN_LIVENESS_SECS"] = "15"
         merged_env["BUZZ_ACP_IDLE_TIMEOUT"] = "120"
         merged_env["BUZZ_ACP_MAX_TURN_DURATION"] = "1800"
+        merged_env["BUZZ_ACP_RELAY_OBSERVER"] = "true"
         merged_env["BUZZ_DISABLE_BROWSER_POOL"] = "1"
+        merged_env["PLAYWRIGHT_DRIVER_PATH"] = "/tmp/disabled_playwright_driver"
         merged_env["CARGO_BUILD_JOBS"] = "1"
 
         specs.append({
@@ -567,6 +669,7 @@ def main():
             "--multiple-event-handling", "steer",
             "--permission-mode", "bypassPermissions",
             "--respond-to", spec["respond_to"],
+            "--relay-observer",
         ]
         if spec["model"]:
             cmd.extend(["--model", spec["model"]])

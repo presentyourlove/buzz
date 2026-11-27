@@ -145,3 +145,7 @@ pre-push:
       files: git diff --name-only origin/main...HEAD
       glob: ["mobile/**", "Justfile", "scripts/test-mobile-gateway-recipes.sh"]
       run: ./scripts/without-git-env.sh sh -c 'just mobile-check && just mobile-test'
+    skills-lock-verify:
+      files: git diff --name-only origin/main...HEAD
+      glob: ["skills/**", "scripts/skills_lock.py", "scripts/git_skills_lock_hook.py"]
+      run: python3 scripts/git_skills_lock_hook.py --hook pre-push

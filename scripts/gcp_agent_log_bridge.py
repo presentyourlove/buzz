@@ -4,9 +4,9 @@
 GCP 特工日誌本機同步橋接器 (scripts/gcp_agent_log_bridge.py)
 
 用途：
-解決 Buzz 遷移至 GCP 雲端後，本機 Buzz Desktop UI 看不到雲端特工運行日誌的問題。
-本腳本透過單次批次 SSH 從 GCP `/home/ubuntu/.config/buzz-agents/agents/logs/` 拉取最新日誌，
-並依 Buzz Desktop `src/managed_agents/storage.rs` 命名規範寫入本機：
+當遷移 Buzz 特工至 GCP 雲端後，為讓 Buzz Desktop UI 能即時查看特工日誌，
+本腳本透過批次 SSH 從 GCP `/home/ubuntu/.config/buzz-agents/agents/logs/` 抓取日誌，
+並依 Buzz Desktop 規格寫入本機：
   `<APPDATA>/xyz.block.buzz.app/agents/logs/<pubkey>__<sha256(relay_url)>.log`
 
 用法：
@@ -24,7 +24,8 @@ import time
 from pathlib import Path
 from typing import Optional
 
-DEFAULT_GCP_HOST = os.environ.get("BUZZ_GCP_SSH_TARGET", "ubuntu@35.224.195.71")
+DEFAULT_GCP_HOST = os.environ.get("BUZZ_GCP_SSH_TARGET", "ubuntu@127.0.0.1")
+DEFAULT_GCP_PORT = os.environ.get("BUZZ_GCP_SSH_PORT", "2222")
 DEFAULT_SSH_KEY = os.environ.get("BUZZ_GCP_SSH_KEY", str(Path.home() / ".ssh" / "gcp_buzz_ed25519"))
 DEFAULT_REMOTE_LOG_DIR = os.environ.get("BUZZ_GCP_LOG_DIR", "/home/ubuntu/.config/buzz-agents/agents/logs")
 DEFAULT_RELAY_URL = "wss://presentyourlove.communities.buzz.xyz"
@@ -33,7 +34,7 @@ DEFAULT_POLL_INTERVAL_SECS = 15
 
 
 def resolve_local_agents_dir() -> Path:
-    """跨平台定位 Buzz Desktop agents 資料目錄"""
+    """跨平台解析 Buzz Desktop agents 資料夾"""
     override = os.environ.get("BUZZ_APPDATA_DIR")
     if override:
         return Path(override) / "agents"
@@ -44,12 +45,12 @@ def resolve_local_agents_dir() -> Path:
 
 
 def compute_relay_hash(relay_url: str) -> str:
-    """計算與 Buzz Desktop 一致的 Relay URL SHA-256 雜湊檔名片段"""
+    """計算與 Buzz Desktop 一致的 Relay URL SHA-256 雜湊檔名後綴"""
     return hashlib.sha256(relay_url.strip().encode("utf-8")).hexdigest()
 
 
 def load_local_agent_log_map(agents_dir: Path) -> dict[str, list[str]]:
-    """讀取 managed-agents.json，建立 pubkey -> [目標 log 檔名列表] 映射"""
+    """讀取 managed-agents.json，建立 pubkey -> [本機 log 檔名清單] 映射"""
     managed_path = agents_dir / "managed-agents.json"
     mapping: dict[str, list[str]] = {}
     if not managed_path.is_file():
@@ -71,7 +72,7 @@ def load_local_agent_log_map(agents_dir: Path) -> dict[str, list[str]]:
 
 
 def parse_remote_bundle(raw_output: str) -> dict[str, str]:
-    """解析遠端單次 SSH 回傳的多檔日誌分隔封包"""
+    """解析遠端單次 SSH 回傳的打包日誌文字流"""
     files: dict[str, str] = {}
     current_name: Optional[str] = None
     buf: list[str] = []
@@ -95,11 +96,12 @@ def parse_remote_bundle(raw_output: str) -> dict[str, str]:
 
 def fetch_remote_logs(
     ssh_target: str = DEFAULT_GCP_HOST,
+    ssh_port: str = DEFAULT_GCP_PORT,
     ssh_key: str = DEFAULT_SSH_KEY,
     remote_dir: str = DEFAULT_REMOTE_LOG_DIR,
     tail_bytes: int = DEFAULT_TAIL_BYTES,
 ) -> dict[str, str]:
-    """透過單次 SSH 連線抓取 GCP 端所有 *.log 檔尾內容"""
+    """透過單次 SSH 抓取 GCP 端所有 *.log 檔尾內容"""
     remote_script = (
         f"for f in {remote_dir}/*.log; do "
         f"[ -f \"$f\" ] || continue; "
@@ -108,6 +110,8 @@ def fetch_remote_logs(
         f"done"
     )
     cmd = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10"]
+    if ssh_port:
+        cmd.extend(["-p", str(ssh_port)])
     if ssh_key and Path(ssh_key).exists():
         cmd.extend(["-i", ssh_key])
     cmd.extend([ssh_target, remote_script])
@@ -124,7 +128,7 @@ def sync_logs_once(
     ssh_key: str = DEFAULT_SSH_KEY,
     remote_dir: str = DEFAULT_REMOTE_LOG_DIR,
 ) -> dict:
-    """執行單次 GCP -> 本機 Desktop UI 日誌目錄同步"""
+    """執行一次 GCP -> 本機 Desktop UI 的日誌同步"""
     target_agents_dir = agents_dir or resolve_local_agents_dir()
     logs_dir = target_agents_dir / "logs"
     logs_dir.mkdir(parents=True, exist_ok=True)
@@ -134,11 +138,9 @@ def sync_logs_once(
 
     written_files: list[str] = []
     for fname, content in remote_files.items():
-        # 1. 原名寫入 (unified_daemons.log, orchestrator.log, <pubkey>__gcp.log)
         (logs_dir / fname).write_text(content, encoding="utf-8")
         written_files.append(fname)
 
-        # 2. 若為 <pubkey>__gcp.log，額外對映成 Desktop UI 期望的 <pubkey>__<relay_sha256>.log
         if fname.endswith("__gcp.log"):
             pubkey = fname[:-len("__gcp.log")]
             targets = agent_map.get(pubkey) or [f"{pubkey}__{compute_relay_hash(DEFAULT_RELAY_URL)}.log"]
@@ -157,13 +159,13 @@ def sync_logs_once(
 
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="GCP 特工日誌同步至本機 Buzz Desktop UI 橋接工具")
-    parser.add_argument("--once", action="store_true", help="執行單次同步後結束")
-    parser.add_argument("--daemon", action="store_true", help="持續背景輪詢同步")
+    parser.add_argument("--once", action="store_true", help="執行單次同步後離開")
+    parser.add_argument("--daemon", action="store_true", help="啟動背景輪詢同步")
     parser.add_argument("--interval", type=int, default=DEFAULT_POLL_INTERVAL_SECS, help="輪詢間隔秒數 (預設 15)")
     args = parser.parse_args(argv)
 
     if args.daemon:
-        print(f"🔄 [GCP-LogBridge] 啟動背景日誌同步（每 {args.interval} 秒）...")
+        print(f"🚀 [GCP-LogBridge] 啟動背景定期同步（每 {args.interval} 秒）...")
         while True:
             try:
                 summary = sync_logs_once()

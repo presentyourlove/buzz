@@ -367,17 +367,22 @@ async fn async_main() -> Result<(), Box<dyn std::error::Error>> {
         cfg.max_pending_permissions,
         cfg.permission_timeout,
     ));
-    let browser_pool = match BrowserPool::new().await {
-        Ok(pool) => {
-            tracing::info!("BrowserPool successfully initialized");
-            // Initialize browser automation skill registry
-            browser_automation::skills::init_registry();
-            tracing::info!("Browser automation skill registry initialized");
-            Some(Arc::new(pool))
-        }
-        Err(e) => {
-            tracing::warn!("BrowserPool initialization deferred (playwright runtime not ready): {e}");
-            None
+    let browser_pool = if std::env::var("BUZZ_DISABLE_BROWSER_POOL").map(|v| v == "1" || v.eq_ignore_ascii_case("true")).unwrap_or(false) {
+        tracing::info!("BrowserPool initialization skipped (disabled via BUZZ_DISABLE_BROWSER_POOL)");
+        None
+    } else {
+        match BrowserPool::new().await {
+            Ok(pool) => {
+                tracing::info!("BrowserPool successfully initialized");
+                // Initialize browser automation skill registry
+                browser_automation::skills::init_registry();
+                tracing::info!("Browser automation skill registry initialized");
+                Some(Arc::new(pool))
+            }
+            Err(e) => {
+                tracing::warn!("BrowserPool initialization deferred (playwright runtime not ready): {e}");
+                None
+            }
         }
     };
     let app = Arc::new(App {
