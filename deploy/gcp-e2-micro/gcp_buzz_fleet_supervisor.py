@@ -70,6 +70,39 @@ _context_injection_status: dict[str, dict] = {}
 _workflow_scheduler = None
 _healthz_server: Optional[ThreadingHTTPServer] = None
 _mcp_probe_cache: dict = {"ts": 0.0, "result": None}
+_last_restart_times: dict[str, float] = {}
+MIN_RESTART_INTERVAL_SECS = 180  # 特工熱重啟冷卻防抖時間 (3 分鐘)
+
+
+def _get_file_sha256(p: Path) -> str:
+    """計算檔案 SHA-256 雜湊，確保只有內容真正改變時才觸發配置熱重載"""
+    try:
+        if p.exists():
+            return hashlib.sha256(p.read_bytes()).hexdigest()
+    except Exception:
+        pass
+    return ""
+
+
+def _is_agent_turn_in_flight(log_path: Path) -> bool:
+    """檢查特工日誌，判斷目前是否正在執行 Prompt 回合任務 (In-Flight)"""
+    try:
+        if not log_path.exists():
+            return False
+        with open(log_path, "r", encoding="utf-8", errors="ignore") as f:
+            f.seek(0, os.SEEK_END)
+            size = f.tell()
+            f.seek(max(0, size - 4096))
+            lines = f.readlines()[-20:]
+        in_turn = False
+        for line in lines:
+            if "turn starting" in line:
+                in_turn = True
+            elif any(marker in line for marker in ["turn completed", "prompt turn completed", "shutting down", "agent_pool_ready"]):
+                in_turn = False
+        return in_turn
+    except Exception:
+        return False
 
 
 def log(
@@ -696,6 +729,7 @@ def main():
             time.sleep(1.5)
 
     last_cfg_mtime = MANAGED_AGENTS_PATH.stat().st_mtime if MANAGED_AGENTS_PATH.exists() else 0.0
+    last_cfg_sha256 = _get_file_sha256(MANAGED_AGENTS_PATH)
 
     # 4. 常駐監控與自癒迴圈（含自動轉 Key / 模型變更熱重載閉環）
     log("🛡️ GCP e2-micro 蜂群總管已進入 24/7 常駐守護迴圈。")
@@ -706,44 +740,71 @@ def main():
         if time.time() - last_skills_check >= SKILLS_LOCK_CHECK_INTERVAL_SECS:
             refresh_skills_lock_status(BUZZ_ROOT)
             last_skills_check = time.time()
-        # 4a. 檢查 managed-agents.json 是否被 KeyManager 改寫（金鑰輪換 / 模型降級）
+        # 4a. 檢查 managed-agents.json 是否被 KeyManager 改寫（雙重校驗：mtime + SHA256 內容雜湊）
         if Path(BIN_ACP).exists() and Path(BIN_AGENT).exists() and MANAGED_AGENTS_PATH.exists():
             try:
                 cur_mtime = MANAGED_AGENTS_PATH.stat().st_mtime
                 if cur_mtime != last_cfg_mtime:
                     last_cfg_mtime = cur_mtime
-                    new_specs = build_agent_specs()
-                    for spec in new_specs:
-                        agent_name = f"agent-{spec['name'].lower()}"
-                        info = _running_procs.get(agent_name)
-                        new_sig = _spec_signature(spec)
-                        if info and info.get("spec_sig") != new_sig:
-                            log(f"🔄 偵測到 [{agent_name}] 金鑰或模型配置變更，正在熱重啟套用...")
-                            old_proc = info.get("proc")
-                            if old_proc and old_proc.poll() is None:
-                                try:
-                                    os.killpg(os.getpgid(old_proc.pid), signal.SIGTERM)
-                                except Exception:
-                                    old_proc.terminate()
-                                try:
-                                    old_proc.wait(timeout=5)
-                                except Exception:
-                                    old_proc.kill()
-                            if info.get("log_file"):
-                                try:
-                                    info["log_file"].close()
-                                except Exception:
-                                    pass
-                            cmd, agent_env = build_agent_cmd(spec, mcp_cmd)
-                            spawn_managed(
-                                agent_name,
-                                cmd,
-                                agent_env,
-                                BUZZ_ROOT,
-                                LOG_DIR / f"{spec['pubkey']}__gcp.log",
-                                spec_sig=new_sig,
-                            )
-                            time.sleep(1.0)
+                    cur_sha256 = _get_file_sha256(MANAGED_AGENTS_PATH)
+                    if cur_sha256 != last_cfg_sha256:
+                        last_cfg_sha256 = cur_sha256
+                        new_specs = build_agent_specs()
+                        for spec in new_specs:
+                            agent_name = f"agent-{spec['name'].lower()}"
+                            info = _running_procs.get(agent_name)
+                            new_sig = _spec_signature(spec)
+                            if info and info.get("spec_sig") != new_sig:
+                                now = time.time()
+                                last_restart = _last_restart_times.get(agent_name, 0.0)
+                                if now - last_restart < MIN_RESTART_INTERVAL_SECS:
+                                    log(
+                                        f"⏳ [{agent_name}] 處於熱重啟冷卻期內 ({int(now - last_restart)}s < {MIN_RESTART_INTERVAL_SECS}s)，暫緩重啟以防震盪。",
+                                        level="WARN",
+                                    )
+                                    continue
+
+                                # 優雅平滑停機 (Graceful Drain)：檢查特工是否正在執行任務
+                                gcp_log_path = LOG_DIR / f"{spec['pubkey']}__gcp.log"
+                                if _is_agent_turn_in_flight(gcp_log_path):
+                                    log(f"⏳ 偵測到 [{agent_name}] 正在執行任務，進入優雅等待窗口 (至多 25 秒)...")
+                                    for _ in range(25):
+                                        time.sleep(1)
+                                        if not _is_agent_turn_in_flight(gcp_log_path):
+                                            break
+
+                                log(f"🔄 偵測到 [{agent_name}] 金鑰或模型配置變更，正在平滑熱重啟套用...")
+                                old_proc = info.get("proc")
+                                if old_proc and old_proc.poll() is None:
+                                    try:
+                                        # 優先發送 SIGINT 讓 ACP 協議平滑完成當前任務
+                                        os.killpg(os.getpgid(old_proc.pid), signal.SIGINT)
+                                    except Exception:
+                                        old_proc.terminate()
+                                    try:
+                                        old_proc.wait(timeout=4)
+                                    except Exception:
+                                        try:
+                                            os.killpg(os.getpgid(old_proc.pid), signal.SIGTERM)
+                                            old_proc.wait(timeout=2)
+                                        except Exception:
+                                            old_proc.kill()
+                                if info.get("log_file"):
+                                    try:
+                                        info["log_file"].close()
+                                    except Exception:
+                                        pass
+                                cmd, agent_env = build_agent_cmd(spec, mcp_cmd)
+                                spawn_managed(
+                                    agent_name,
+                                    cmd,
+                                    agent_env,
+                                    BUZZ_ROOT,
+                                    gcp_log_path,
+                                    spec_sig=new_sig,
+                                )
+                                _last_restart_times[agent_name] = time.time()
+                                time.sleep(1.0)
             except Exception as e:
                 log(f"⚠️ 檢查配置熱重載異常: {e}")
 
