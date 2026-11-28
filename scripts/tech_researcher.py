@@ -30,9 +30,10 @@ from datetime import datetime, timedelta
 from typing import List, Dict, Any, Optional
 
 # 常數設定
-DEFAULT_MODEL = "cohere/north-mini-code:free"
+DEFAULT_MODEL = "google/gemma-4-31b-it:free"
 FALLBACK_GEMMA_MODEL = "google/gemma-4-26b-a4b-it:free"
 FALLBACK_NVIDIA_MODEL = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"
+FALLBACK_PARTICLE_MODEL = "particle-ai/particle-1:free"
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 TAVILY_URL = "https://api.tavily.com/search"
 GITHUB_SEARCH_URL = "https://api.github.com/search/repositories"
