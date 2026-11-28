@@ -37,6 +37,26 @@ and runtime evidence answer different questions.
 
 ---
 
+## Tracking work with issues
+
+All planned work is tracked in GitHub Issues. `PLANS/` documents describe
+plans; issues are the tracking record — never the other way round.
+
+1. **New work starts with an issue.** Before writing a plan document for a
+   new task, open an issue first (title, background, scope, acceptance
+   criteria), then link the plan document to it. Do not let new to-dos live
+   only in `PLANS/` files.
+2. **Migrate old to-dos in batches.** Existing to-dos scattered in `PLANS/`
+   are moved into issues a batch at a time; each batch is listed in its PR
+   and approved before the issues are opened.
+3. **One issue, one PR.** Each PR fixes exactly one issue and names it in
+   the PR description. Do not bundle unrelated issues into a single PR.
+4. **Never merge your own PR.** Open the PR, let review happen, and leave
+   merging to the human owner (or an agent they assign). Agents never merge.
+5. **Keep the two status boards aligned.** `PLANS/DAILY_EVOLUTION_TODO_LIST.md`
+   and `PLANS/ACTION_ITEMS_KANBAN.md` must agree on any shared task; see
+   `GUIDES/BOARD_ALIGNMENT_RULES.md`.
+
 ## Before opening a PR
 
 Open work in progress as a draft PR. Mark it ready for review only when this
