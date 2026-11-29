@@ -6,10 +6,11 @@
   "main": "main.js",
   "scripts": {
     "start": "node main.js",
-    "daemon": "node digest_daemon.mjs",
+    "daemon": "node main.js --daemon",
     "sync-once": "node main.js --run-once",
+    "sync-daily": "node main.js --daily",
     "sync-range": "node main.js --run-range",
-    "sync-daily": "node main.js --daily"
+    "sync-batch": "node main.js --batch"
   },
   "dependencies": {
     "node-cron": "^3.0.3"

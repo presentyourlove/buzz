@@ -14,7 +14,6 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { DigestSync } from './digest_sync.mjs';
 import { ObsidianDigestSync as LegacyObsidianDigestSync } from './main_legacy.js';
-import { createDaemon } from './digest_daemon.mjs';
 
 export { DigestSync } from './digest_sync.mjs';
 export { ObsidianDigestSync as LegacyObsidianDigestSync } from './main_legacy.js';
@@ -47,9 +46,9 @@ async function main() {
 
   const digestSync = new DigestSync(config);
 
-  // 解析參數
-  const runOnce = args.includes('--run-once');
-  const batch = args.includes('--batch');
+  // 解析參數（支援相容別名）
+  const runOnce = args.includes('--run-once') || args.includes('--daily');
+  const batch = args.includes('--batch') || args.includes('--run-range');
   const daemon = args.includes('--daemon');
   const dateIdx = args.indexOf('--date');
   const startIdx = args.indexOf('--start');
@@ -68,6 +67,14 @@ async function main() {
     console.log(`\n批次完成：共 ${results.length} 天，失敗 ${failed} 天`);
     process.exit(failed > 0 ? 1 : 0);
   } else if (daemon) {
+    let createDaemon;
+    try {
+      const daemonMod = await import('./digest_daemon.mjs');
+      createDaemon = daemonMod.createDaemon;
+    } catch (err) {
+      console.error(`[Obsidian Digest Sync] 錯誤：常駐守護模式需要額外依賴 node-cron。\n請先於技能目錄執行 'npm install' 後再啟動常駐模式。\n詳細原因: ${err.message}`);
+      process.exit(1);
+    }
     const daemonInstance = createDaemon(config);
     
     // 優雅關閉處理

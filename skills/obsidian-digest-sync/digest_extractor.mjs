@@ -11,9 +11,9 @@ const IS_WIN = process.platform === 'win32';
 export class DigestExtractor {
   constructor(config = {}) {
     this.llmProvider = config.llm_provider || process.env.BUZZ_LLM_PROVIDER || 'auto';
-    this.apiKey = config.api_key || process.env.OPENROUTER_API_KEY || process.env.OPENAI_API_KEY || process.env.OPENAI_COMPAT_API_KEY;
-    this.baseUrl = config.base_url || process.env.OPENROUTER_BASE_URL || process.env.OPENAI_BASE_URL || process.env.OPENAI_COMPAT_BASE_URL;
-    this.model = config.model || process.env.OPENROUTER_MODEL || process.env.OPENAI_COMPAT_MODEL;
+    this.apiKey = config.api_key || process.env.BUZZ_LLM_KEY || process.env.OPENAI_API_KEY || process.env.OPENAI_COMPAT_API_KEY || process.env.OPENROUTER_API_KEY;
+    this.baseUrl = config.base_url || process.env.BUZZ_LLM_BASE_URL || process.env.OPENAI_BASE_URL || process.env.OPENAI_COMPAT_BASE_URL;
+    this.model = config.model || process.env.BUZZ_LLM_MODEL || process.env.OPENAI_MODEL || process.env.OPENAI_COMPAT_MODEL;
     this.maxRetries = config.max_retries || 2;
     this._initLLMConfig();
   }
@@ -31,24 +31,17 @@ export class DigestExtractor {
         const globalCfg = JSON.parse(fs.readFileSync(globalConfigPath, 'utf8'));
         const envVars = globalCfg.env_vars || {};
         if (!this.apiKey) {
-          this.apiKey = envVars.OPENROUTER_API_KEY || envVars.OPENAI_API_KEY || envVars.OPENAI_COMPAT_API_KEY;
+          this.apiKey = envVars.BUZZ_LLM_KEY || envVars.OPENAI_API_KEY || envVars.OPENAI_COMPAT_API_KEY || envVars.OPENROUTER_API_KEY;
         }
-        if (!this.baseUrl && envVars.OPENROUTER_API_KEY) {
-          this.baseUrl = 'https://openrouter.ai/api/v1';
+        if (!this.baseUrl) {
+          this.baseUrl = envVars.BUZZ_LLM_BASE_URL || envVars.OPENAI_BASE_URL || envVars.OPENAI_COMPAT_BASE_URL;
         }
         if (!this.model) {
-          this.model = globalCfg.model || 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free';
+          this.model = globalCfg.model || envVars.BUZZ_LLM_MODEL || envVars.OPENAI_MODEL;
         }
       }
     } catch (e) {
       // 容錯跳過
-    }
-
-    if (!this.baseUrl) {
-      this.baseUrl = 'https://openrouter.ai/api/v1';
-    }
-    if (!this.model) {
-      this.model = 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free';
     }
   }
 
@@ -58,6 +51,11 @@ export class DigestExtractor {
    * @returns {Promise<DigestExtraction>} 萃取結果
    */
   async extract(channelMessages) {
+    // 若無可用之 LLM 配置，直接優雅走啟發式降級萃取，不進行無效重試與連線拋錯
+    if (!this.apiKey || !this.baseUrl) {
+      return this.validateExtraction(this.heuristicExtract(channelMessages));
+    }
+
     const prompt = this.buildPrompt(channelMessages);
     
     for (let attempt = 0; attempt <= this.maxRetries; attempt++) {

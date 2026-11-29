@@ -40,32 +40,34 @@ description: "Obsidian 摘要同步技能 - 將每日進化報告自動同步至
 ### 作為模組引用
 
 ```javascript
-import DigestSync from './main.js';
+import { DigestSync } from './main.js';
 
 const sync = new DigestSync({
-  vaultPath: 'C:/私人/ai agent/buzz-obsidian',
-  dailyNoteFolder: 'wiki/02-Conversation-Digest/Daily',
+  vault_path: 'C:/私人/ai agent/buzz-obsidian',
+  output_dir: 'wiki/02-Conversation-Digest',
   tags: ['daily-evolution', 'buzz', 'auto-sync']
 });
 
-// 單次收割昨天
-await sync.harvestDaily('2026-11-22');
+// 單次收割指定日期（未傳入日期預設為昨天）
+await sync.runOnce('2026-11-22');
 
 // 批次收割區間
-await sync.batchHarvest('2026-11-20', '2026-11-22');
+await sync.runBatch('2026-11-20', '2026-11-22');
 ```
 
 ### CLI 模式
 
 ```bash
-# 單次收割昨天
+# 單次收割昨天（支援 --daily 別名）
 node main.js --run-once
+node main.js --daily
 
 # 單次收割指定日期
 node main.js --run-once --date 2026-11-22
 
-# 批次收割區間
+# 批次收割區間（支援 --run-range 別名）
 node main.js --batch --start 2026-11-20 --end 2026-11-22
+node main.js --run-range --start 2026-11-20 --end 2026-11-22
 
 # 常駐守護模式（每日 02:00 自動收割前一天）
 node main.js --daemon
@@ -115,7 +117,9 @@ cd skills/obsidian-digest-sync
 node test_sync.js
 ```
 
-## 依賴
+## 依賴與部署說明
 
-- Node.js 內建模組：`fs/promises`, `path`, `child_process`, `url`
-- 無外部 npm 依賴（模板渲染使用內建字串替換）
+- Node.js 內建模組：`fs`, `path`, `child_process`, `url`, `os`
+- 外部 npm 依賴：`node-cron` (^3.0.3，用於 `--daemon` 常駐排程，使用前須執行 `npm install`)
+- 摘要萃取引擎：預設內建啟發式關鍵字降級引擎（`heuristicExtract`），無外部強制 LLM 金鑰依賴；若環境變數配置了 `BUZZ_LLM_KEY` 與 `BUZZ_LLM_BASE_URL`，則自動升級為模型萃取。
+- 外部同步依賴：`sync_command` 預設在 `working_dir`（預設為 `~/.buzz`）下調用 `node PLANS/sync_obsidian/main.mjs`，部署時須確保目標工作目錄包含對應同步腳本。

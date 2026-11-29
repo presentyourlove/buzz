@@ -48,6 +48,11 @@ node_modules/
 
 # SQLite database (created by relay in CWD)
 buzz.db
+
+# Logs and runtime artifacts
+*.log
+PLANS/**/*.log
+*.bak_*
 buzz.db-wal
 buzz.db-shm
 

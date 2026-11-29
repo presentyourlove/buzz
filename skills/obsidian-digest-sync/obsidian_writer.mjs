@@ -17,6 +17,8 @@ export function buildFrontmatter(meta = {}) {
       for (const item of val) {
         lines.push(`  - "${String(item).replace(/"/g, '\\"')}"`);
       }
+    } else if (typeof val === 'object') {
+      lines.push(`${key}: ${JSON.stringify(val)}`);
     } else if (typeof val === 'number' || typeof val === 'boolean') {
       lines.push(`${key}: ${val}`);
     } else {

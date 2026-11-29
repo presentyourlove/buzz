@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
-  "generated_at": "2026-11-27T13:21:38Z",
-  "git_ref": "d2b1a8377",
+  "generated_at": "2026-11-29T03:25:43Z",
+  "git_ref": "958fc1a2d",
   "skills": {
     "agent-skill": {
       "name": "agent-skill",
@@ -9,15 +9,15 @@
       "runtime": "rust",
       "content_sha256": "0b61f78bfea81f6e3034c43fa86831badc5d07898569846a29e4b6c1b1807e72",
       "file_count": 8,
-      "git_ref": "d2b1a8377"
+      "git_ref": "958fc1a2d"
     },
     "alpha-research": {
       "name": "alpha-research",
       "version": "1.0.0",
       "runtime": "doc",
-      "content_sha256": "40526844b2ffa15d70a1ca608fe36f1229452679bef329e5c14850ef2977e615",
-      "file_count": 2,
-      "git_ref": "d2b1a8377"
+      "content_sha256": "36578996194fb5f47a611cce45ec0761eefd01e0b09ee2df212407f885b81322",
+      "file_count": 3,
+      "git_ref": "958fc1a2d"
     },
     "antigravity": {
       "name": "antigravity",
@@ -25,7 +25,7 @@
       "runtime": "rust",
       "content_sha256": "d9e417aa490200731cbf3d33cbf84011a4bf0df36d156181094513daeb0286ae",
       "file_count": 17,
-      "git_ref": "d2b1a8377"
+      "git_ref": "958fc1a2d"
     },
     "browser-automation": {
       "name": "browser-automation",
@@ -33,7 +33,7 @@
       "runtime": "rust",
       "content_sha256": "1292dde3c17f89bf15d952bed6c6e58cd3778475134ec8caf4b3ddcd750d4e99",
       "file_count": 21,
-      "git_ref": "d2b1a8377"
+      "git_ref": "958fc1a2d"
     },
     "code_defined_narrative": {
       "name": "code_defined_narrative",
@@ -41,7 +41,7 @@
       "runtime": "doc",
       "content_sha256": "9a78d1d7514dda6766e538f9aecf36fac8c5900cc6addbcc74281aa5c0c6c7e1",
       "file_count": 1,
-      "git_ref": "d2b1a8377"
+      "git_ref": "958fc1a2d"
     },
     "collab-protocol": {
       "name": "collab-protocol",
@@ -49,7 +49,7 @@
       "runtime": "doc",
       "content_sha256": "6c672086869703395c0802cd5f29ec4f3b53b70b4c2e2ecdec24f598aab40364",
       "file_count": 1,
-      "git_ref": "d2b1a8377"
+      "git_ref": "958fc1a2d"
     },
     "collab-regression-harness": {
       "name": "collab-regression-harness",
@@ -57,7 +57,7 @@
       "runtime": "python",
       "content_sha256": "49a891c22c689106ae52b06f7de2550416547e6b86322b82f753c539104c9ef7",
       "file_count": 3,
-      "git_ref": "d2b1a8377"
+      "git_ref": "958fc1a2d"
     },
     "comm-quality-guard": {
       "name": "comm-quality-guard",
@@ -65,7 +65,7 @@
       "runtime": "python",
       "content_sha256": "796aad009ded2050d6214d685e6aea87fa5e34a8e94d4d82961cc04974fac2a6",
       "file_count": 4,
-      "git_ref": "d2b1a8377"
+      "git_ref": "958fc1a2d"
     },
     "daily-digest": {
       "name": "daily-digest",
@@ -73,7 +73,7 @@
       "runtime": "rust",
       "content_sha256": "84308b98122bc9a3889476ced98c732f4df64b540433adac919d719c69864973",
       "file_count": 15,
-      "git_ref": "d2b1a8377"
+      "git_ref": "958fc1a2d"
     },
     "daily-evolution-generators": {
       "name": "daily-evolution-generators",
@@ -81,7 +81,7 @@
       "runtime": "python",
       "content_sha256": "ea2d3e3052b9f76287de2368df0d0c27738b9987c39835a6eae384fcbd1048a8",
       "file_count": 3,
-      "git_ref": "d2b1a8377"
+      "git_ref": "958fc1a2d"
     },
     "env-guardian": {
       "name": "env-guardian",
@@ -89,7 +89,7 @@
       "runtime": "rust",
       "content_sha256": "bfc43a886c6973fd4e2cd0cbacee117cebeb4b30e2fadd2bbed07890598f7875",
       "file_count": 13,
-      "git_ref": "d2b1a8377"
+      "git_ref": "958fc1a2d"
     },
     "investment-research": {
       "name": "investment-research",
@@ -97,7 +97,7 @@
       "runtime": "python",
       "content_sha256": "474efb6412bebd04cb42eb563a39a2639520eaa016331adf04f9a0cb1e11c1e2",
       "file_count": 3,
-      "git_ref": "d2b1a8377"
+      "git_ref": "958fc1a2d"
     },
     "mcp_resilience": {
       "name": "mcp_resilience",
@@ -105,7 +105,7 @@
       "runtime": "python",
       "content_sha256": "a3eee2fef8482dcf7f5db74065f0823c3cbb6db14c6e4b4093aaa4c374bbf95d",
       "file_count": 7,
-      "git_ref": "d2b1a8377"
+      "git_ref": "958fc1a2d"
     },
     "model-registry-resolver": {
       "name": "model-registry-resolver",
@@ -113,15 +113,15 @@
       "runtime": "python",
       "content_sha256": "5503c12bdb1256f47c315ecf5b57d0f15b02ea24b55ff1b2af498d75fead368f",
       "file_count": 3,
-      "git_ref": "d2b1a8377"
+      "git_ref": "958fc1a2d"
     },
     "obsidian-digest-sync": {
       "name": "obsidian-digest-sync",
       "version": "1.0.0",
       "runtime": "node",
-      "content_sha256": "ffdb7ac7d8f44fca140833bbbee1dc60040d53d444d633b452f031f1a3869548",
-      "file_count": 19,
-      "git_ref": "d2b1a8377"
+      "content_sha256": "37a2a8670ffe6b48633ab55690b50afb64cf240b9ef3fbc897ea9b755099138a",
+      "file_count": 20,
+      "git_ref": "958fc1a2d"
     },
     "qa-guard": {
       "name": "qa-guard",
@@ -129,7 +129,7 @@
       "runtime": "rust",
       "content_sha256": "e2cd30e3ef10781ff35501da81b6bc0bfef14d65dd562fa024226fa2a57b164c",
       "file_count": 17,
-      "git_ref": "d2b1a8377"
+      "git_ref": "958fc1a2d"
     },
     "qa_guard": {
       "name": "qa_guard",
@@ -137,7 +137,7 @@
       "runtime": "python",
       "content_sha256": "cee2d16eae79037862aefe9083d61e98ca670c71cbf55f4c98c259e3275f21e4",
       "file_count": 2,
-      "git_ref": "d2b1a8377"
+      "git_ref": "958fc1a2d"
     },
     "quant-methods": {
       "name": "quant-methods",
@@ -145,7 +145,7 @@
       "runtime": "doc",
       "content_sha256": "b13248343882d78eb5bceb9221fd8057ddfea901a5d2984269e6a9111d4cde59",
       "file_count": 2,
-      "git_ref": "d2b1a8377"
+      "git_ref": "958fc1a2d"
     },
     "quant-portfolio-risk-sentinel": {
       "name": "quant-portfolio-risk-sentinel",
@@ -153,7 +153,7 @@
       "runtime": "python",
       "content_sha256": "c4aede43d9a67a2d20284afbe5da675ac0d36599eec27ce4ae4cd27a8a5ab26d",
       "file_count": 4,
-      "git_ref": "d2b1a8377"
+      "git_ref": "958fc1a2d"
     },
     "strategies": {
       "name": "strategies",
@@ -161,7 +161,7 @@
       "runtime": "doc",
       "content_sha256": "6d90db485115362c515c90978064179aa7a1e2677b9b55d13300c3bd4987f9a6",
       "file_count": 1,
-      "git_ref": "d2b1a8377"
+      "git_ref": "958fc1a2d"
     },
     "system-health-guardian": {
       "name": "system-health-guardian",
@@ -169,23 +169,23 @@
       "runtime": "node",
       "content_sha256": "1d910d3f5f3a4f0af8ff9f140d8ef80ff6cc96b415de1b059a67f2ebbe88da3a",
       "file_count": 6,
-      "git_ref": "d2b1a8377"
+      "git_ref": "958fc1a2d"
     },
     "trend-following": {
       "name": "trend-following",
       "version": "1.0.0",
       "runtime": "doc",
-      "content_sha256": "413a7a8b99d197dc03abc537dabba453d88856066217e23958b461aaa02d89d0",
-      "file_count": 1,
-      "git_ref": "d2b1a8377"
+      "content_sha256": "e13c2f02d7134ff3b29393f4d12cf0e2b937230db9af0967c27ae12eea21cf27",
+      "file_count": 2,
+      "git_ref": "958fc1a2d"
     },
     "var-models": {
       "name": "var-models",
       "version": "1.0.0",
       "runtime": "doc",
-      "content_sha256": "fb0f8e97beb6f6e1b2ad0db36c910203e9e4333bdc06eade0cdfc24eb8852b9e",
-      "file_count": 1,
-      "git_ref": "d2b1a8377"
+      "content_sha256": "5ed4644f3cbb3ab0b4f65bc82e60fd9c78bfefc4d240c85390e483b2849a58f2",
+      "file_count": 2,
+      "git_ref": "958fc1a2d"
     },
     "zero-defect-release-gate": {
       "name": "zero-defect-release-gate",
@@ -193,7 +193,7 @@
       "runtime": "python",
       "content_sha256": "4ac2af9b2f351f6fb1337e0b1b028f8febd9ba1c499bb55cb3c045198effc75d",
       "file_count": 3,
-      "git_ref": "d2b1a8377"
+      "git_ref": "958fc1a2d"
     }
   }
 }
