@@ -1871,6 +1871,34 @@ just reset          # ⚠️  Wipe data + recreate
     - `deploy/gcp-e2-micro/tests/test_backend_a1_a2_a3.py`：擴充 B3、排程追趕、日誌橋接與 `/logs` 端點單元測試
     - `README.md`：記錄 Phase 90 後台代工第二階段交付清單
 
+### [Phase 91] 蜂群與 Desktop 雙升級：S1 系統健康衛士全量測試通過、Skills 鎖定防漂移、9 特工零損熱重載與 Desktop UI 驗證備份 (2026-11-29)
+- **蜂群自我修復技能、技能版本鎖定、全特工平滑熱重載與本地端桌面環境雙升級落地**：
+  - **S1 系統健康衛士 (`system-health-guardian`) MVP 完整實作與 8 項單元測試全綠通過**：
+    - 補齊並通過指標收集覆蓋（5 類節點 × 3 基礎指標 = 15 MetricSample）、四級制告警分級（Info/Warning/Error/Critical）、熔斷狀態機轉換、半開自癒恢復、自癒動作觸發 (Restart/Degrade)、持續升級策略、Port 8081 HTTP API 探針與端到端完整監控自癒週期。
+    - 修復指標資料格式容錯（處理無 `labels` 屬性之 samples）、HTTP 服務器 `SO_REUSEADDR` 支援與優雅關閉釋放、JSON 序列化 Enum 容錯。
+  - **技能清單防漂移鎖定 (`skills.lock`)**：
+    - 透過 `scripts/skills_lock.py` 重新校驗並鎖定全部 25 個核心技能（SHA-256 完整雜湊校驗無漂移，門禁狀態 clean），防範未授權或非預期的代碼漂移。
+  - **GCP 蜂群無損滾動平滑重載**：
+    - 透過 `systemctl restart buzz-gcp-fleet` 對雲端守護程序實施重載，以錯開時間防抖策略（e2-micro 1GB RAM 防記憶體暴衝機制）啟動 9 位特工與守護程序。
+    - 呼叫本機健康探針 `curl http://127.0.0.1:8099/healthz` 驗證：全部 11 個受管進程（9 位特工 + Orchestrator + Unified-Daemons）100% 存活，MCP 保持連線，`skills_lock` 狀態為 `ok / valid: true`。
+  - **本地 Windows Desktop UI 評估與雙端防護**：
+    - 查驗本地執行檔 `buzz-desktop.exe`，確認已為官方最新穩定正式版 `v0.5.30`（上游 GitHub 倉庫尚未發布更高版本），且運行穩定順暢。
+    - 完成升級前雙端快照備份：本地備份檔 `buzz-desktop_backup_20261129.exe` (98 MB)，GCP 雲端建立 Git Tag `pre-upgrade-fleet-20261129_134556`。
+    - 嚴格遵守邊界約束：本地端零污染，不落地存放任何 Buzz 筆記與圖片（維持純淨）。
+- **檔案清單 (File Inventory)**：
+  - **新增 (Added)**：
+    - `skills/system-health-guardian/metrics_collector.py`：5 類節點通用指標採集器
+    - `skills/system-health-guardian/alert_classifier.py`：四級告警分級器與動態閾值評估
+    - `skills/system-health-guardian/circuit_breaker.py`：節點熔斷狀態機與註冊表
+    - `skills/system-health-guardian/self_healer.py`：自動重啟與降級自癒決策器
+    - `skills/system-health-guardian/escalation_policy.py`：告警持續超時升級策略
+    - `skills/system-health-guardian/main.py`：健康衛士編排引擎與 HTTP API 端點服務
+    - `skills/system-health-guardian/test_skill.py`：MVP 7 項驗收指標與完整週期單元測試套件
+  - **修改 (Modified)**：
+    - `skills/skills.lock`：更新並鎖定 25 個技能之安全雜湊清單
+    - `.gitignore`：加入 `.venv/` 防止本機虛擬環境意外納入版控
+    - `README.md`：記錄 Phase 91 雙升級落地成果
+
 ---
 
 <p align="center">
