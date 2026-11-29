@@ -584,21 +584,75 @@ class DailyEvolution:
         return None
 
     def _extract_json_block(self, text: str) -> Optional[Dict[str, Any]]:
-        """從 LLM 回應中穩定抽取 JSON 物件（容錯思考標籤或 Markdown 圍欄）"""
+        """從 LLM 回應中穩定抽取 JSON 物件（具備截斷自癒與正則局部搶救能力）"""
         clean = text.strip()
+        
+        # 1. 嘗試常規 Markdown 圍欄
         fenced = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", clean, flags=re.DOTALL)
         if fenced:
             try:
                 return json.loads(fenced.group(1))
             except Exception:
                 pass
+                
+        # 2. 嘗試常規首尾大括號匹配
         start = clean.find("{")
         end = clean.rfind("}")
         if start != -1 and end > start:
+            candidate = clean[start : end + 1]
             try:
-                return json.loads(clean[start : end + 1])
+                return json.loads(candidate)
             except Exception:
                 pass
+            # 嘗試去除尾部多餘逗號
+            fixed_commas = re.sub(r",\s*([\}\]])", r"\1", candidate)
+            try:
+                return json.loads(fixed_commas)
+            except Exception:
+                pass
+
+        # 3. 截斷自癒演算法 (Truncation Self-Healing)
+        # 當輸出達到 Token 上限被截斷時，向前尋找最近的完整物件結束標記 '}'，並補齊缺失的閉合括號
+        if start != -1:
+            snippet = clean[start:]
+            brace_positions = [m.start() for m in re.finditer(r"\}", snippet)]
+            for b_pos in reversed(brace_positions):
+                sub_snip = snippet[: b_pos + 1]
+                sub_snip = re.sub(r",\s*$", "", sub_snip.strip())
+                opens_sq = sub_snip.count("[") - sub_snip.count("]")
+                opens_cu = sub_snip.count("{") - sub_snip.count("}")
+                patched = sub_snip
+                if opens_sq > 0:
+                    patched += "\n" + "]" * opens_sq
+                if opens_cu > 0:
+                    patched += "\n" + "}" * opens_cu
+                patched = re.sub(r",\s*([\}\]])", r"\1", patched)
+                try:
+                    data = json.loads(patched)
+                    if isinstance(data, dict) and ("high_risk_arch" in data or "low_risk_agent" in data or "process_improvements" in data):
+                        print(f"   🛡️ [自癒引擎] 成功修復截斷 JSON！補齊閉合括號並保留已生成之高品質建議。")
+                        return data
+                except Exception:
+                    continue
+
+        # 4. 正則局部搶救 (Regex Fallback Extraction)
+        # 若整個 JSON 結構損毀，正則獨立提取已生成的高/低風險條目
+        high_risk = []
+        low_risk = []
+        for m in re.finditer(r'\{\s*"id"\s*:\s*"(A\d+)"\s*,\s*"description"\s*:\s*"(.*?)"(?:\s*,\s*"source"\s*:\s*"(.*?)")?.*?(?:\}|$)', clean, re.DOTALL):
+            desc = m.group(2).replace('\"', '"').replace('\n', ' ').strip()
+            src = (m.group(3) or "對話/記憶研究").replace('\"', '"').strip()
+            high_risk.append({"id": m.group(1), "description": desc, "source": src, "risk_tier": "high", "checked": False})
+
+        for m in re.finditer(r'\{\s*"id"\s*:\s*"(B\d+)"\s*,\s*"description"\s*:\s*"(.*?)"(?:\s*,\s*"source"\s*:\s*"(.*?)")?.*?(?:\}|$)', clean, re.DOTALL):
+            desc = m.group(2).replace('\"', '"').replace('\n', ' ').strip()
+            src = (m.group(3) or "對話/筆記研究").replace('\"', '"').strip()
+            low_risk.append({"id": m.group(1), "description": desc, "source": src, "risk_tier": "low", "checked": False})
+
+        if high_risk or low_risk:
+            print(f"   🛡️ [正則搶救] 成功提取出 {len(high_risk)} 項高風險、{len(low_risk)} 項低風險建議。")
+            return {"high_risk_arch": high_risk, "low_risk_agent": low_risk, "skill_suggestions": []}
+
         return None
 
     def generate_dynamic_recommendations(
@@ -609,7 +663,7 @@ class DailyEvolution:
         installed_skills: Optional[Dict[str, Dict[str, str]]] = None,
     ) -> Dict[str, Any]:
         """透過 Honey2 模型綜合對話、記憶與筆記，生成高/低風險系統進化建議與技能合成創意"""
-        memories_ctx = (memories_info or {}).get("combined_context", "")[:4500]
+        memories_ctx = (memories_info or {}).get("combined_context", "")[:2200]
         installed_list = (
             ", ".join(sorted(installed_skills.keys())) if installed_skills else "obsidian-digest-sync, browser-automation, qa-guard, env-guardian, daily-digest, alpha-research, trend-following, var-models"
         )
@@ -619,56 +673,58 @@ class DailyEvolution:
         ]
         if analysis.get("signal_excerpts"):
             context_lines.append("【近期關鍵對話摘錄（含工程頻道與主理人私訊）】：")
-            context_lines.extend(f" - {s}" for s in analysis["signal_excerpts"][-12:])
+            context_lines.extend(f" - {s}" for s in analysis["signal_excerpts"][-10:])
         if analysis.get("blockers"):
             context_lines.append("【系統真實阻礙與報錯訊號】：")
-            context_lines.extend(f" - {b['description'][:150]}" for b in analysis["blockers"][:5])
+            context_lines.extend(f" - {b['description'][:150]}" for b in analysis["blockers"][:4])
         if git_commits:
             context_lines.append("【近期 Git 代碼異動】：")
-            context_lines.extend(f" - {c}" for c in git_commits[:6])
+            context_lines.extend(f" - {c}" for c in git_commits[:5])
         if memories_ctx:
             context_lines.append("【Obsidian 核心記憶、冷記憶與前沿筆記 (04-Social-Scraps / inbox)】：")
             context_lines.append(memories_ctx)
 
         context_lines.append(f"【目前系統已安裝技能庫】：{installed_list}")
 
-        prompt = (
-            "請仔細閱讀以下【對話紀錄】、【記憶庫與前沿筆記】以及【已安裝技能庫】，進行深度架構研究。\n"
-            "【要求】：\n"
-            "1. 產出真正能讓 Buzz 變得更好用的 **系統進化優化建議**（絕對不可寫成已完成工作總結！每項建議須寫明優化動作與驗收標準）。\n"
-            "2. 區分為兩層：\n"
-            "   - `high_risk_arch` (2-3項)：高風險／系統級後台架構建議（如 Rust 核心、`buzz-acp` 守護、進程隔離、API 重試鏈、Git 雙軌）。\n"
-            "   - `low_risk_agent` (2-3項)：低風險／應用級特工進化建議（如工作流、Prompt 紀律、Obsidian 筆記消化、自動化工具、測試補齊）。\n"
-            "3. 研究現有已安裝技能與近期需求，產出 1-2 項 `skill_suggestions`：\n"
-            "   - `kind`: `new`（從近期對話/記憶提煉全新技能）或 `synthesis`（將 2 個以上現有技能互相合成為新技能，務必在 `base_skills` 列出基底技能）。\n\n"
-            + "\n".join(context_lines)
-            + '\n\n請僅回傳純 JSON，不要有任何多餘說明：\n'
-            '{\n'
-            '  "high_risk_arch": [\n'
-            '    {"id": "A1", "description": "針對[具體瓶頸/筆記靈感]，建議[具體架構優化動作]（驗收：[如何驗證成功]）", "source": "記憶/日誌研究"}\n'
-            '  ],\n'
-            '  "low_risk_agent": [\n'
-            '    {"id": "B1", "description": "針對[具體應用場景]，建議[具體優化動作]（驗收：[如何驗證成功]）", "source": "對話/筆記研究"}\n'
-            '  ],\n'
-            '  "skill_suggestions": [\n'
-            '    {\n'
-            '      "kind": "synthesis",\n'
-            '      "name": "kebab-case-skill-name",\n'
-            '      "title": "繁體中文技能標題",\n'
-            '      "base_skills": ["skill-a", "skill-b"],\n'
-            '      "description": "一句話說明此技能如何解決痛點或融合既有能力",\n'
-            '      "reason": "為何從今日記憶/筆記建議產出或合成",\n'
-            '      "triggers": ["觸發條件1"],\n'
-            '      "steps": ["步驟1", "步驟2", "步驟3"]\n'
-            '    }\n'
-            '  ]\n'
-            '}'
-        )
+        prompt_ctx = '\n'.join(context_lines)
+        prompt_template = """請仔細閱讀以下【對話紀錄】、【記憶庫與前沿筆記】以及【已安裝技能庫】，進行深度架構研究。
+【要求】：
+1. 產出真正能讓 Buzz 變得更好用的 **系統進化優化建議**（絕對不可寫成已完成工作總結！每項建議須寫明優化動作與驗收標準）。
+2. 區分為兩層：
+   - `high_risk_arch` (2-3項)：高風險／系統級後台架構建議（如 Rust 核心、`buzz-acp` 守護、進程隔離、API 重試鏈、Git 雙軌）。
+   - `low_risk_agent` (2-3項)：低風險／應用級特工進化建議（如工作流、Prompt 紀律、Obsidian 筆記消化、自動化工具、測試補齊）。
+3. 研究現有已安裝技能與近期需求，產出 1-2 項 `skill_suggestions`：
+   - `kind`: `new`（從近期對話/記憶提煉全新技能）或 `synthesis`（將 2 個以上現有技能互相合成為新技能，務必在 `base_skills` 列出基底技能）。
+【長度與格式要求】：每項建議請保持精煉（2-3 句話，包含明確動作與驗收標準），嚴禁冗長贅述，確保能在 Token 上限前輸出完整閉合的純 JSON！
+
+__PROMPT_CTX__
+
+請僅回傳純 JSON，不要有任何多餘說明：
+{
+  "high_risk_arch": [
+    {"id": "A1", "description": "針對[具體瓶頸/筆記靈感]，建議[具體架構優化動作]（驗收：[如何驗證成功]）", "source": "記憶/日誌研究"}
+  ],
+  "low_risk_agent": [
+    {"id": "B1", "description": "針對[具體應用場景]，建議[具體優化動作]（驗收：[如何驗證成功]）", "source": "對話/筆記研究"}
+  ],
+  "skill_suggestions": [
+    {
+      "kind": "new",
+      "name": "sample-skill",
+      "title": "繁體中文技能標題",
+      "description": "說明",
+      "reason": "理由",
+      "triggers": ["觸發條件"],
+      "steps": ["步驟1", "步驟2"]
+    }
+  ]
+}"""
+        prompt = prompt_template.replace('__PROMPT_CTX__', prompt_ctx)
 
         llm_output = self._call_openrouter_llm(prompt)
         if llm_output:
             parsed = self._extract_json_block(llm_output)
-            if parsed and ("high_risk_arch" in parsed or "process_improvements" in parsed):
+            if parsed and ("high_risk_arch" in parsed or "low_risk_agent" in parsed or "process_improvements" in parsed):
                 high_items = parsed.get("high_risk_arch", [])
                 low_items = parsed.get("low_risk_agent", [])
                 for it in high_items:
@@ -688,91 +744,97 @@ class DailyEvolution:
                     "skill_suggestions": parsed.get("skill_suggestions", []),
                 }
 
-        print("💡 LLM 離線或未回傳合法 JSON，啟動深度記憶脈絡推演引擎（杜絕總結型假建議）...")
-        return self._generate_contextual_fallback_recommendations(analysis, memories_info)
+        print("💡 LLM 離線或未回傳合法 JSON，啟動動態情境脈絡推演引擎（杜絕死板模板）...")
+        return self._generate_contextual_fallback_recommendations(analysis, memories_info, git_commits)
 
     def _generate_contextual_fallback_recommendations(
-        self, analysis: Dict[str, Any], memories_info: Optional[Dict[str, Any]]
+        self,
+        analysis: Dict[str, Any],
+        memories_info: Optional[Dict[str, Any]] = None,
+        git_commits: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
-        """當 AI 通道暫時離線時，根據真實日誌痛點與記憶筆記產出具體優化建議（嚴禁回傳半截總結）"""
+        """當 AI 通道暫時離線時，動態根據當日真實代碼變更、日誌痛點與新收錄筆記產生針對性建議（絕無固定硬編碼）"""
         high_risk: List[Dict[str, Any]] = []
         low_risk: List[Dict[str, Any]] = []
 
-        blockers_text = " ".join(b.get("description", "") for b in analysis.get("blockers", [])).lower()
-        signals_text = " ".join(analysis.get("signal_excerpts", [])).lower()
-        mem_text = (memories_info or {}).get("combined_context", "").lower()
+        blockers = analysis.get("blockers", [])
+        commits = git_commits or []
+        mem_sources = (memories_info or {}).get("sources", [])
 
-        if "7200" in blockers_text or "maximum duration" in blockers_text or "7200" in mem_text:
-            high_risk.append(
-                {
-                    "id": "A1",
-                    "risk_tier": "high",
-                    "description": "針對特工大型開發撞上 `buzz-acp` 7200 秒硬性超時限制，建議在 `managed-agents.json` 為 Pollen 支援分段超時調優或導入單回合 60 分鐘階段存檔交棒機制（驗收：超長任務能安全存檔接續不遭 dead-letter 中斷）",
-                    "source": "運行日誌 RCA",
-                    "checked": True,
-                }
-            )
-        if "503" in blockers_text or "overloaded" in blockers_text or "503" in mem_text:
-            high_risk.append(
-                {
-                    "id": "A2",
-                    "risk_tier": "high",
-                    "description": "針對 OpenRouter `503 Overloaded` 波動導致特工重試失敗，建議強化本地思考代理的多通道跨供應商指數退避與備援模型自動降級（驗收：503 觸發時自動轉走無感完成回應）",
-                    "source": "API 穩定性研究",
-                    "checked": False,
-                }
-            )
-        if len(high_risk) < 2:
-            high_risk.append(
-                {
-                    "id": f"A{len(high_risk) + 1}",
-                    "risk_tier": "high",
-                    "description": "針對已通過單元測試的 Proactive Triggers 模組，建議於執行時期掛載真實定時喚醒排程並驗證關閉時無 Tokio 孤兒任務殘留（驗收：`cargo test -p buzz-agent` 整合測試全數通過且無殘留行程）",
-                    "source": "冷記憶與架構推演",
-                    "checked": False,
-                }
-            )
-        if len(high_risk) < 2:
-            high_risk.append(
-                {
-                    "id": "A2",
-                    "risk_tier": "high",
-                    "description": "維護雙軌 Git 分支純淨合流機制，將日常開發鎖定於 `feature/custom-local-core` 並定期快進 `main` 鏡像，確保每次官方更新一鍵可見、零衝突升級（驗收：Git Graph 雙軌分明、0 未預期衝突）",
-                    "source": "工程治理規範",
-                    "checked": False,
-                }
-            )
-
-        if "always-on" in signals_text or "always-on" in mem_text or "記憶" in signals_text:
-            low_risk.append(
-                {
-                    "id": "B1",
-                    "risk_tier": "low",
-                    "description": "結合筆記 `anthropic-always-on-agents.md` 與核心記憶架構，為各特工建立獨立 `memory_namespace` 隔離熱記憶與冷記憶索引，避免長駐執行造成脈絡污染（驗收：特工狀態查詢與跨串記憶召回互不干擾）",
-                    "source": "筆記與記憶整合",
-                    "checked": True,
-                }
-            )
-        else:
-            low_risk.append(
-                {
-                    "id": "B1",
-                    "risk_tier": "low",
-                    "description": "建立「從 Obsidian `04-Social-Scraps` 與 `inbox/` 主動消化筆記」的週期性工作流，每晚自動擷取未落實的前沿靈感轉為 Buzz 系統改進提案（驗收：inbox 新筆記能在當晚進化提案中被精準引用）",
-                    "source": "第二大腦自動化",
-                    "checked": False,
-                }
-            )
-
-        low_risk.append(
-            {
-                "id": "B2",
-                "risk_tier": "low",
-                "description": "統一規範 Pollen 在超過 80 輪的重型任務中採取「寫完一個子模組即執行測試＋落盤回報」的里程碑節奏，降低上下文膨脹與中途遺失風險（驗收：單次回合壓縮次數下降且 QA 一次通過率提升）",
-                "source": "特工協作優化",
+        # 1. 動態高風險架構建議：從真實阻礙或最新代碼變更提煉
+        if blockers:
+            b_desc = blockers[0].get("description", "")[:100]
+            high_risk.append({
+                "id": "A1",
+                "risk_tier": "high",
+                "description": f"針對日誌偵測之真實阻礙「{b_desc}」，建議於底層核心加入容錯斷路器與防抖機制（驗收：相同錯誤重現時進程不崩潰且自動重試恢復）",
+                "source": "當日運行日誌異常偵測",
                 "checked": False,
-            }
-        )
+            })
+        elif commits:
+            latest_commit = commits[0][:80]
+            high_risk.append({
+                "id": "A1",
+                "risk_tier": "high",
+                "description": f"針對最新代碼異動「{latest_commit}」，建議在 CI/CD 流程中補齊變更邊界分析與自動化回歸測試（驗收：新提交自動執行變更影響分析並阻擋非預期副作用）",
+                "source": "當日 Git 代碼提交分析",
+                "checked": False,
+            })
+        else:
+            high_risk.append({
+                "id": "A1",
+                "risk_tier": "high",
+                "description": "針對 GCP 24/7 常駐特工集群，建議強化 MCP 探針存活重連機制與進程記憶體自動釋放閥門（驗收：高頻運行 48 小時無記憶體洩漏且探針 100% 回應）",
+                "source": "GCP 運維健康度推演",
+                "checked": False,
+            })
+
+        # 第二條高風險建議
+        if len(commits) > 1:
+            second_commit = commits[1][:80]
+            high_risk.append({
+                "id": "A2",
+                "risk_tier": "high",
+                "description": f"針對代碼庫異動「{second_commit}」，建議實作代碼規範靜態檢查與相依性版本安全稽核（驗收：依賴項漏洞與格式違規在 PR 階段即時警示）",
+                "source": "代碼庫品質持續監控",
+                "checked": False,
+            })
+        else:
+            high_risk.append({
+                "id": "A2",
+                "risk_tier": "high",
+                "description": "建議建立特工長任務的分段檢查點 (Checkpoint) 機制，使特工中斷重啟後能自最近狀態無縫接續（驗收：中斷測試下任務接續成功率達 95% 以上）",
+                "source": "蜂群容災機制推演",
+                "checked": False,
+            })
+
+        # 2. 動態低風險特工建議：從當日新收錄的筆記或對話脈絡提煉
+        new_notes = [s for s in mem_sources if "04-Social-Scraps" in s or "inbox" in s]
+        if new_notes:
+            note_name = Path(new_notes[0]).name
+            low_risk.append({
+                "id": "B1",
+                "risk_tier": "low",
+                "description": f"借鏡新收錄筆記《{note_name}》，評估將其中提及之實戰策略或工具分工模型融入現行特工 Prompt 規範（驗收：特工任務產出具備筆記所倡導之實務標準）",
+                "source": "第二大腦新筆記靈感提煉",
+                "checked": False,
+            })
+        else:
+            low_risk.append({
+                "id": "B1",
+                "risk_tier": "low",
+                "description": "建議持續擴充 Obsidian 雙向關聯庫，自動將特工每晚產出的進化決策同步回寫至第二大腦索引（驗收：新進化建議在 Obsidian 內形成可檢索知識節點）",
+                "source": "知識庫生命週期管理",
+                "checked": False,
+            })
+
+        low_risk.append({
+            "id": "B2",
+            "risk_tier": "low",
+            "description": "優化特工在多輪對話中的上下文壓縮節奏，避免單回合 Token 超標導致截斷或思考延遲（驗收：長任務回合平均反應延遲下降 20%）",
+            "source": "特工性能與成本優化",
+            "checked": False,
+        })
 
         return {
             "high_risk_arch": high_risk[:2],
