@@ -18,7 +18,7 @@ created: 2026-10-30
 | 1 | 1.1 | 待辦事項優先級梳理 | Honey | ✅ 完成 | P0 | 本看板即為產出 |
 | 2 | 1.2 | 關鍵阻礙排解 | Honey | ✅ 完成 | P0 | 見 `DAILY_EVOLUTION_BLOCKERS.md` |
 | 3 | 1.3 | 「結論先行」紀律落實 | Honey | ✅ 完成 | P0 | 已寫入相關指南 |
-| 4 | 2.1 | RCA 異常分析 | Honey / Pollen | 🔄 進行中 | P1 | 需 Pollen 協助產出報告 |
+| 4 | 2.1 | RCA 異常分析 | Antigravity | ✅ 完成 | P1 | `RESEARCH/RCA_BUZZ_RECENT_FAILURES.md` 已就緒 |
 | 5 | 2.2 | 對話萃取精準度強化 | Pollen | ⏳ 待啟動 | P1 | 升級 `scripts/extract_conversation.py` |
 | 6 | 2.3 | 回歸測試補齊 | Pollen | ⏳ 待啟動 | P1 | 建立 `tests/regression_tests.py` 15+ 項 |
 | 7 | 2.4 | 錯誤追蹤防護 | Pollen | ⏳ 待啟動 | P1 | 強化日誌捕捉機制 |
@@ -44,3 +44,4 @@ created: 2026-10-30
 
 ## 📅 更新紀錄
 - 2026-10-30：初始化看板，任務 1.1、1.2、1.3、3.1 標記完成
+- 2026-11-29：任務 2.1 狀態對齊——負責人更正為 Antigravity、狀態改為 ✅ 完成，與 KANBAN P1-2 一致（見 `PLANS/RCA_STATUS_ALIGNMENT_NOTE_2026-11-29.md`）

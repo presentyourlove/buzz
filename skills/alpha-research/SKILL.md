@@ -1,7 +1,7 @@
 ---
 name: alpha-research
 description: "量化因子與 Alpha 預測信號研究、IC 衰減分析與複合信號評估技能"
-argument-hint: "<signal_formula> [--universe <universe>] [--horizon <days>] [--holding <period>]"
+argument-hint: "<signal_formula> --data-path <path> [--universe <universe>] [--horizon <days>] [--holding <period>] [--target-ic <value>] [--output-dir <dir>]"
 user-invocable: true
 allowed-tools:
   - read_file
@@ -37,6 +37,8 @@ tags: [quant-methods, alpha, research, ect-aligned]
 > - 嚴禁用於未經回測驗證的即時高頻實盤下單指令。
 > - 嚴禁在未處理前視偏差（Look-ahead Bias）或存活偏差（Survivorship Bias）的資料集上執行評估。
 
+> 本技能僅作本地檔案讀寫與報告產出，不對外發送 Nostr 事件、無網絡通訊。
+
 ---
 
 ## 📥 二、 輸入介面與參數校驗 (Input Schema & Validation)
@@ -47,6 +49,7 @@ tags: [quant-methods, alpha, research, ect-aligned]
 | `universe` | string | 否 | `crypto_top50` | 標的資產池代號 (`crypto_top50`, `sp500`, `futures_liquid`) |
 | `data_path` | string | 是 | 無 | 本地行情特徵資料檔路徑（Parquet 或 CSV），必須經過路徑安全驗證 |
 | `horizon` | integer | 否 | `5` | 預測收益週期（天數），有效範圍：`1 <= horizon <= 63` |
+| `holding` | integer | 否 | `5` | 持倉期（天數），同 CLI `--holding` 對應 |
 | `target_ic` | number | 否 | `0.03` | 預期最低平均資訊係數（IC Mean 門檻） |
 | `output_dir` | string | 否 | `reports/alpha/` | 因子分析報告與評估數據落盤目錄 |
 
@@ -93,6 +96,6 @@ tags: [quant-methods, alpha, research, ect-aligned]
 
 本技能執行完畢時，必須達成以下所有準則：
 - [ ] 產出標準 Markdown 評估報告至指定路徑，包含完整度量指標（IC Mean、IC Std、ICIR、t-stat）。
-- [ ] 信號計算代碼包含單元測試，測試覆蓋率 $\ge 80\%$。
+- [ ] 信號計算代碼（`src/core/ic_icir.py`）隨 C4 交付時，須附單元測試（置於 `skills/alpha-research/tests/`），實測覆蓋率 $\ge 80\%$，並附覆蓋率報告作佐證，由 Sentry 於覆核時驗證；未交付前本項唔計入完成條件。
 - [ ] 通過 Sentry 四大語意門禁審核（無前視資料、無硬編碼金鑰、無路徑穿越）。
 - [ ] 由 Wax 同步歸檔至第二大腦知識庫 `wiki/01-Cold-Memory/`。
