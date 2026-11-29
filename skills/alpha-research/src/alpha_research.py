@@ -1,6 +1,6 @@
 """
 Alpha Research CLI Entry Point
-論據格式: <signal_formula> [--universe <universe>] [--horizon <days>] [--holding <period>]
+論據格式: <signal_formula> --data-path <path> [--universe <universe>] [--horizon <days>] [--holding <period>] [--target-ic <value>] [--output-dir <dir>]
 """
 
 import typer
@@ -25,7 +25,11 @@ def analyze(
     """
     執行 Alpha 因子分析：IC/ICIR 計算、IC 衰減分析、周轉率與扣費檢驗
     """
-    from core.ic_icir import AlphaResearchPipeline
+    try:
+        from core.ic_icir import AlphaResearchPipeline
+    except ImportError:
+        console.print("[red]✗ 核心管線 core.ic_icir 尚未交付（隨 C4 交付），本指令暫時不可用[/red]")
+        raise typer.Exit(1)
     
     # 步驟 0：前置安全檢查
     pipeline = AlphaResearchPipeline(
