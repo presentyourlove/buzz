@@ -33,6 +33,8 @@ pub mod event_bus;
 mod scheduler;
 pub mod windows_job;
 pub mod harness;
+pub mod structured_envelope;
+pub mod acp;
 
 pub mod anymodelbot;
 pub mod agentic_rag;
