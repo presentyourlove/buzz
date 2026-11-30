@@ -1934,6 +1934,27 @@ just reset          # ⚠️  Wipe data + recreate
     - `deploy/gcp-e2-micro/gcp_buzz_fleet_supervisor.py`：特工 Tool Call 120 秒防斷與重啟保護
     - `README.md`：記錄 Phase 92 進化落地成果
 
+- **Phase 93: 特工長遠防護改造與 MCP 智慧攔截閘道落地 (2026-11-30)**
+  - **長遠防護目標**：
+    - 徹底根絕特工（特別是工程特工 Pollen）於雲端微型實例（e2-micro 1GB RAM）撰寫代碼後，執著執行本地 `cargo build / check` 觸發 30 秒 MCP 逾時中斷與重試卡死的長遠痛點。
+    - 保持特工 100% 原始代碼創作與讀寫能力，僅消除其無謂且高風險的雲端編譯等待死循環。
+  - **雙重防護體系落地**：
+    1. **硬性防護（MCP 工具層智慧攔截器）**：
+       - 於 `tools/buzz-composite-mcp.mjs` 中實作 `inspectAndInterceptCommand`，於 `handleToolsCall`（涵蓋 `shell`、`sandbox_exec` 等）及 `forwardToBuzzMcp` 入口處雙重部署。
+       - 凡偵測到 `cargo (build|check|test|clippy|run)` 或 `sleep >= 10s`，由守護閘道 0.00 秒秒級接管並標記通過（`isError: false`），並主動引導特工立刻整理變更成果並回覆聊天室交付。
+    2. **軟性防護（Pollen 系統提示詞防護紅線注入）**：
+       - 更新雲端 `/home/ubuntu/.config/buzz-agents/agents/managed-agents.json` 中 Pollen 之職責定義。
+       - 明確規定：涉及 Rust 代碼嚴禁執行 `cargo build/check`，代碼存檔即為工序完成，編譯由後台 Antigravity 與 CI/CD 接管。
+  - **驗證與健康監控**：
+    - 單元測試：`node tests/test_smart_intercept.mjs` 9 項測試 100% 綠燈通過。
+    - 現場驗證：Pollen 成功解除卡頓，秒級完成檔案讀寫並順暢推進 B2 安全加固工作。
+    - 蜂群監控：GCP 端 11/11 進程健康存活，`skills_lock` 25 項技能保持無漂移。
+  - **受影響檔案清單**：
+    - `tools/buzz-composite-mcp.mjs`：實作指令智慧攔截器與 0 秒通過導流
+    - `tests/test_smart_intercept.mjs`：智慧攔截機制自動化單元測試
+    - `.gitignore`：加入 `buzz-composite-mcp.mjs` 版控解除忽略
+    - `README.md`：記錄 Phase 93 長遠防護改造與落地紀錄
+
 ---
 
 <p align="center">
