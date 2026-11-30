@@ -100,5 +100,7 @@ test_output.txt
 !/tools/mister_download_tool.py
 !/tools/buzz-composite-mcp.mjs
 
+.venv/
+
 # Scratch scripts
 scratch/
