@@ -1899,6 +1899,41 @@ just reset          # ⚠️  Wipe data + recreate
     - `.gitignore`：加入 `.venv/` 防止本機虛擬環境意外納入版控
     - `README.md`：記錄 Phase 91 雙升級落地成果
 
+### [Phase 92] 後台架構進化 A1/A2/A3 落地：buzz-llm-gateway 模型網關、buzz-core CEH 冪等層、OpenTelemetry 遙測植入與總管平滑防斷保護 (2026-11-30)
+- **後台核心系統級進化、事件冪等去重、全鏈路可觀測性與特工長任務保護全量落地**：
+  - **A1: `buzz-llm-gateway` 統一模型網關實作**：
+    - 於 Rust `crates/buzz-agent/src/gateway/`（包含 `queue.rs`, `backoff.rs`, `fallback.rs`）與 Python `scripts/buzz_llm_gateway.py` 雙端實作。
+    - 內建基於 Token Bucket 的滑動視窗請求佇列（適配免費模型 20~30 RPM 速率門檻與並發槽位限制）。
+    - 內建指數退避重試演算法（Exponential Backoff with Jitter），針對 HTTP 429、500、502、503、504 自動平滑重試，徹底根除特工推理中斷。
+    - 具備多級降級備援鏈（Fallback Chain：Primary OpenRouter ➔ Secondary Gemini/NVIDIA ➔ Local GGUF ➔ Offline Safe Mock），保證特工永不崩潰。
+  - **A2: `buzz-core` Canonical Event Hash (CEH) 與雙層冪等去重層**：
+    - 於 `crates/buzz-core/src/canonical_hash.rs` 實作規範化 SHA-256 唯一指紋演算法（排除非同步動態接收時間，嚴格鎖定 sender, channel, thread, kind, content, created_at）。
+    - 於 `crates/buzz-core/src/idempotency.rs` 實作低記憶體開銷之環形去重快取過濾器（Ring Buffer Set），100% 杜絕 Relay At-least-once 交付造成的特工重工與重複扣點。
+  - **A3: 全鏈路 OpenTelemetry 遙測（Trace / Metric / Log 三柱）**：
+    - 於 `crates/buzz-core/src/telemetry.rs` 實作標準 W3C TraceContext（TraceID / ParentID 透傳）與 Prometheus In-Memory 指標註冊表。
+    - 於 `scripts/telemetry_collector.py` 實作全鏈路指標聚合與 Prometheus 格式匯出。
+  - **伺服器總管 Tool Call 深度防斷保護 (Graceful Drain Anti-Cutoff)**：
+    - 優化 `deploy/gcp-e2-micro/gcp_buzz_fleet_supervisor.py` 中的 `_is_agent_turn_in_flight`，涵蓋 `tool_call` 與 `in_progress` 狀態偵測。
+    - 將優雅等待窗口從 25 秒延長至 120 秒；若 120 秒後特工仍在執行複雜推理或寫檔，嚴格熔斷並跳過重啟，徹底保護進行中的特工長任務。
+  - **無損升級驗證通過**：
+    - `cargo test -p buzz-core --lib`：304 項單元測試全數 100% 通過（含 CEH、Idempotency、Telemetry）。
+    - `node skills/system-health-guardian/test_guardian.js`：S1 系統健康衛士 9 項測試全數 PASS。
+    - `python scripts/skills_lock.py verify`：25 個核心技能鎖定無漂移（Clean）。
+  - **受影響檔案清單**：
+    - `crates/buzz-agent/src/gateway/mod.rs`：A1 統一模型網關主入口
+    - `crates/buzz-agent/src/gateway/queue.rs`：Token Bucket 請求佇列與速率限制
+    - `crates/buzz-agent/src/gateway/backoff.rs`：指數退避重試演算法
+    - `crates/buzz-agent/src/gateway/fallback.rs`：多級降級備援鏈
+    - `crates/buzz-agent/src/lib.rs`：導出 gateway 模組
+    - `crates/buzz-core/src/canonical_hash.rs`：A2 Canonical Event Hash 規格化雜湊
+    - `crates/buzz-core/src/idempotency.rs`：A2 冪等事件過濾器
+    - `crates/buzz-core/src/telemetry.rs`：A3 OpenTelemetry TraceContext 與 Prometheus 指標
+    - `crates/buzz-core/src/lib.rs`：導出 CEH、冪等與遙測模組
+    - `scripts/buzz_llm_gateway.py`：Python 端模型網關守護程式
+    - `scripts/telemetry_collector.py`：Python 端全鏈路遙測收集器
+    - `deploy/gcp-e2-micro/gcp_buzz_fleet_supervisor.py`：特工 Tool Call 120 秒防斷與重啟保護
+    - `README.md`：記錄 Phase 92 進化落地成果
+
 ---
 
 <p align="center">

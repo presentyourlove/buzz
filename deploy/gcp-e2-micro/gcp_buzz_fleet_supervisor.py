@@ -85,20 +85,20 @@ def _get_file_sha256(p: Path) -> str:
 
 
 def _is_agent_turn_in_flight(log_path: Path) -> bool:
-    """檢查特工日誌，判斷目前是否正在執行 Prompt 回合任務 (In-Flight)"""
+    """檢查特工日誌，判斷目前是否正在執行 Prompt 回合或工具任務 (In-Flight)"""
     try:
         if not log_path.exists():
             return False
         with open(log_path, "r", encoding="utf-8", errors="ignore") as f:
             f.seek(0, os.SEEK_END)
             size = f.tell()
-            f.seek(max(0, size - 4096))
-            lines = f.readlines()[-20:]
+            f.seek(max(0, size - 8192))
+            lines = f.readlines()[-30:]
         in_turn = False
         for line in lines:
-            if "turn starting" in line:
+            if any(marker in line for marker in ["turn starting", "tool_call", "in_progress"]):
                 in_turn = True
-            elif any(marker in line for marker in ["turn completed", "prompt turn completed", "shutting down", "agent_pool_ready"]):
+            elif any(marker in line for marker in ["turn complete", "turn completed", "prompt turn completed", "shutting down", "agent_pool_ready"]):
                 in_turn = False
         return in_turn
     except Exception:
@@ -767,11 +767,14 @@ def main():
                                 # 優雅平滑停機 (Graceful Drain)：檢查特工是否正在執行任務
                                 gcp_log_path = LOG_DIR / f"{spec['pubkey']}__gcp.log"
                                 if _is_agent_turn_in_flight(gcp_log_path):
-                                    log(f"⏳ 偵測到 [{agent_name}] 正在執行任務，進入優雅等待窗口 (至多 25 秒)...")
-                                    for _ in range(25):
+                                    log(f"⏳ 偵測到 [{agent_name}] 正在執行任務，進入優雅等待窗口 (至多 120 秒)...")
+                                    for _ in range(120):
                                         time.sleep(1)
                                         if not _is_agent_turn_in_flight(gcp_log_path):
                                             break
+                                    if _is_agent_turn_in_flight(gcp_log_path):
+                                        log(f"🛡️ [{agent_name}] 120 秒後仍在執行任務 (In-Flight)，為保護資料與推理事實完整性，本次安全放棄熱重啟，延後至任務結束。", level="WARN")
+                                        continue
 
                                 log(f"🔄 偵測到 [{agent_name}] 金鑰或模型配置變更，正在平滑熱重啟套用...")
                                 old_proc = info.get("proc")

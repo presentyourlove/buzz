@@ -44,6 +44,16 @@ pub mod tenant;
 pub mod thread_window;
 /// Schnorr signature and event ID verification.
 pub mod verification;
+/// Canonical Event Hash (CEH) specification and computation.
+pub mod canonical_hash;
+/// Idempotent event deduplication filter.
+pub mod idempotency;
+/// OpenTelemetry three pillars: Traces, Metrics, and Logs.
+pub mod telemetry;
+
+pub use canonical_hash::{compute_nostr_ceh, CanonicalEventPayload};
+pub use idempotency::IdempotencyFilter;
+pub use telemetry::{MetricsRegistry, ScopedTimer, TraceContext};
 
 pub use error::VerificationError;
 pub use event::StoredEvent;
