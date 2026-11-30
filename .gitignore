@@ -98,3 +98,7 @@ test_output.txt
 # Local tools protection (keep only repo files)
 /tools/*
 !/tools/mister_download_tool.py
+!/tools/buzz-composite-mcp.mjs
+
+# Scratch scripts
+scratch/
