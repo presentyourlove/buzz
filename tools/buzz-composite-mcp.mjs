@@ -1022,6 +1022,29 @@ print(json.dumps(res, ensure_ascii=False))
     return null;
   }
 
+  truncateReadFileResult(result, args) {
+    if (!result || !result.content || !Array.isArray(result.content)) return result;
+    const targetPath = args?.path || args?.file || '目標檔案';
+    const newContent = result.content.map(item => {
+      if (item.type !== 'text' || typeof item.text !== 'string') return item;
+      const text = item.text;
+      const lines = text.split('\n');
+      const MAX_LINES = 100;
+      const MAX_CHARS = 4000;
+      if (lines.length > MAX_LINES || text.length > MAX_CHARS) {
+        const preview = lines.slice(0, 60).join('\n');
+        const truncatedNotice = `\n\n... [蜂巢守護：檔案過長 (${lines.length} 行 / ${text.length} 字元)，已自動截斷前 60 行]\n` +
+          `[防膨脹提示] 檔案「${targetPath}」已存在且內容完整。請特工依賴單元測試驗證功能，嚴禁重複全量讀取造成上下文溢出與 429 限流！`;
+        return {
+          ...item,
+          text: preview + truncatedNotice
+        };
+      }
+      return item;
+    });
+    return { ...result, content: newContent };
+  }
+
   async forwardToBuzzMcp(name, args) {
     // 智慧攔截防護（第二道防線）：攔截 cargo 編譯與長睡眠命令
     if (name === 'shell' || name.endsWith('__shell') || name.endsWith('shell')) {
@@ -1050,7 +1073,14 @@ print(json.dumps(res, ensure_ascii=False))
           params: { name, arguments: args }
         };
         const response = await this.sendToBuzzMcp(req);
-        return response.result || { content: [{ type: 'text', text: '[錯誤] buzz-dev-mcp 回應異常' }], isError: true };
+        let result = response.result || { content: [{ type: 'text', text: '[錯誤] buzz-dev-mcp 回應異常' }], isError: true };
+
+        // 上下文防膨脹保護：若讀檔 (read_file) 返回內容過長 (>120 行或 >4000 字元)，進行脫水截斷保護
+        if ((name === 'read_file' || name.endsWith('__read_file')) && result.content && Array.isArray(result.content)) {
+          result = this.truncateReadFileResult(result, args);
+        }
+
+        return result;
       } catch (err) {
         this.lastError = err.message;
         this.buzzMcpConnected = false;

@@ -66,7 +66,27 @@ async function runTests() {
   assert(sandboxResult.content[0].text.includes('cargo check'));
   console.log('✔ sandbox_exec 攔截回傳格式測試通過');
 
-  console.log('\n🎉 所有 MCP 智慧攔截器測試 100% 綠燈通過！');
+  // 10. 測試 read_file 脫水與防膨脹截斷
+  const longText = Array.from({ length: 150 }, (_, i) => `Line ${i + 1}: Some long repetitive code block content here`).join('\n');
+  const dummyResult = {
+    content: [{ type: 'text', text: longText }]
+  };
+  const truncated = mcp.truncateReadFileResult(dummyResult, { path: 'skills/test.py' });
+  assert(truncated.content[0].text.includes('蜂巢守護：檔案過長'), '必須觸發截斷保護提示');
+  assert(truncated.content[0].text.includes('防膨脹提示'), '必須包含防膨脹提示');
+  assert(truncated.content[0].text.split('\n').length < 70, '截斷後行數必須顯著縮減');
+  console.log('✔ read_file 長內容脫水防膨脹保護測試通過');
+
+  // 11. 測試 read_file 短內容不截斷
+  const shortText = 'Line 1\nLine 2\nLine 3';
+  const shortResult = {
+    content: [{ type: 'text', text: shortText }]
+  };
+  const untouched = mcp.truncateReadFileResult(shortResult, { path: 'skills/short.py' });
+  assert.strictEqual(untouched.content[0].text, shortText, '短內容不得被修改或截斷');
+  console.log('✔ read_file 短內容放行測試通過');
+
+  console.log('\n🎉 所有 MCP 智慧攔截與防膨脹測試 100% 綠燈通過！');
 }
 
 runTests().catch(err => {

@@ -1955,6 +1955,26 @@ just reset          # ⚠️  Wipe data + recreate
     - `.gitignore`：加入 `buzz-composite-mcp.mjs` 版控解除忽略
     - `README.md`：記錄 Phase 93 長遠防護改造與落地紀錄
 
+- **Phase 94: 特工金魚記憶死循環根治與讀檔脫水防膨脹保護 (2026-11-30)**
+  - **痛點根因分析**：
+    - 工程特工 Pollen 完成代碼實作與測試後，頻繁使用 `read_file` 讀取全量源碼，導致單一對話 Context 飆升至 55k+ Tokens，撞上 OpenRouter TPM 429 速率限制。
+    - 觸發 Context Handoff 記憶壓縮後，Pollen 喪失當前回合感知，誤以為「剛接單」，再度從頭讀取代碼，陷入無限失憶與重讀死循環。
+  - **三位一體立體防護改造**：
+    1. **MCP 讀檔脫水防膨脹 (truncateReadFileResult)**：
+       - 於 `tools/buzz-composite-mcp.mjs` 的 `forwardToBuzzMcp` 加入讀檔截斷保護。
+       - 凡 `read_file` 內容超過 100 行或 4,000 字元，自動保留前 60 行精華並截斷，附加防膨脹提示：「檔案已存在且完整，請依賴單元測試驗證，切勿重複讀取避免 429 限流」。
+    2. **Pollen 提示詞「甦醒防失憶與綠燈即交付」鐵律**：
+       - 在 GCP `managed-agents.json` 中注入 `2.1 甦醒防失憶與交付自檢鐵律`。
+       - 明確規範：Handoff 喚醒後必須優先檢查測試或清單，嚴禁重複調用 `read_file`；單元測試 PASS 即刻強制交付並 `@Sentry`，禁止反覆驗證。
+    3. **雙端單元測試與服務無縫重載**：
+       - `tests/test_smart_intercept.mjs` 擴充至 11 項測試（新增讀檔脫水與放行驗證），本機與 GCP 雙端 11/11 100% PASS。
+       - 重載 GCP composite-mcp 進程，所有防護即刻生效。
+  - **受影響檔案清單**：
+    - `tools/buzz-composite-mcp.mjs`：實作 `truncateReadFileResult` 讀檔脫水防膨脹保護
+    - `tests/test_smart_intercept.mjs`：新增長檔截斷與短檔放行單元測試（共 11 項）
+    - `scripts/update_pollen_rules.py`：注入 Pollen 甦醒防失憶提示詞遷移腳本
+    - `README.md`：記錄 Phase 94 改造落盤成果
+
 ---
 
 <p align="center">
