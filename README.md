@@ -1992,6 +1992,17 @@ just reset          # ⚠️  Wipe data + recreate
     - `scripts/gcp_zero_cost_gateway.py`：補齊啟動 `gcloud.cmd` 與 `ssh` 反向隧道時之 Windows 隱藏視窗與 `stdin=DEVNULL` 防護 (2026-12-02)
     - `README.md`：記錄 Phase 95 開機自動同步日誌與無黑窗修正機制
 
+- **Phase 96: 2026-12-02 官方 Upstream 49 提交無損升級、GCP 雲端合流與 `checkpoint-20261202-stable` 里程碑**
+  - **升級與合流摘要**：
+    - **官方 Upstream 無損合流**：建立安全備份分支 `backup/pre-upgrade-20261202-lossless`，無損合流官方 `upstream/main` 最新 49 個提交，保留客製化 `gateway`、`acp`、`windows_job`、`triggers` 與雙保留 `crates/buzz-agent/src/lib.rs` 設定，並補齊 `crates/buzz-agent/Cargo.toml` 中 `tokio-util` 工作區依賴。
+    - **本機驗證通過**：`cargo check -p buzz-agent -p buzz-core` 零錯誤通過、`node tests/test_smart_intercept.mjs` 11/11 全綠、`python scripts/skills_lock.py verify` 驗證通過。
+    - **GCP 雲端無損合流與鎖定**：於雲端 `/opt/buzz` 鎖定特工新增技能（`compliance-audit-sentinel`、`semantic-router`）與企劃文件至 `sync/auto`，並無損合流新版 `feature/custom-local-core`。
+    - **雙軌上傳與獨立 Stable 里程碑**：完整推送 `feature/custom-local-core` 與 `sync/auto` 至 `buzz.mine` (`private`) 與 `origin`，並於本機倉庫及 `/opt/buzz-obsidian` 記憶庫建立全新獨立標籤 `checkpoint-20261202-stable`（保留既有 `stable` 標籤不覆蓋）。
+  - **受影響檔案清單**：
+    - `crates/buzz-agent/src/lib.rs`：無損解決官方合流屬性衝突，保留跨平台安全策略與 `clippy.toml` 測試規則
+    - `crates/buzz-agent/Cargo.toml`：補齊 `tokio-util` 工作區依賴以支援 `acp` 優雅停機模組
+    - `README.md`：記錄 Phase 96 無損升級與 `checkpoint-20261202-stable` 里程碑
+
 ---
 
 <p align="center">
