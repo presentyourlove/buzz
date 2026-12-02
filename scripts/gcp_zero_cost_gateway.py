@@ -37,6 +37,20 @@ PROJECT_ID = os.environ.get("BUZZ_GCP_PROJECT", "buzz-515710")
 INSTANCE_NAME = os.environ.get("BUZZ_GCP_INSTANCE", "buzz-agent")
 INSTANCE_ZONE = os.environ.get("BUZZ_GCP_ZONE", "us-central1-a")
 DEFAULT_SSH_KEY = os.environ.get("BUZZ_GCP_SSH_KEY", str(Path.home() / ".ssh" / "gcp_buzz_ed25519"))
+SW_HIDE = 0
+
+
+def _windows_hidden_subprocess_kwargs() -> dict:
+    """回傳 Windows 子進程無黑窗隱藏參數，避免啟動 gcloud 或 ssh 時彈出主控台視窗。"""
+    if sys.platform != "win32":
+        return {}
+    startupinfo = subprocess.STARTUPINFO()
+    startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    startupinfo.wShowWindow = SW_HIDE
+    return {
+        "creationflags": subprocess.CREATE_NO_WINDOW,
+        "startupinfo": startupinfo,
+    }
 
 
 def forward_duplex(sock1: socket.socket, sock2: socket.socket):
@@ -204,7 +218,13 @@ def run_gateway():
                     f"--project={PROJECT_ID}",
                     f"--local-host-port=localhost:{IAP_LOCAL_PORT}",
                 ]
-                iap_proc = subprocess.Popen(iap_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                iap_proc = subprocess.Popen(
+                    iap_cmd,
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    **_windows_hidden_subprocess_kwargs(),
+                )
                 time.sleep(4)
 
             # 3. 確保 SSH 反向代理通道運作
@@ -227,7 +247,13 @@ def run_gateway():
                         "-R", f"{PROXY_PORT}:127.0.0.1:{PROXY_PORT}",
                         "ubuntu@127.0.0.1",
                     ])
-                    reverse_ssh_proc = subprocess.Popen(ssh_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    reverse_ssh_proc = subprocess.Popen(
+                        ssh_cmd,
+                        stdin=subprocess.DEVNULL,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        **_windows_hidden_subprocess_kwargs(),
+                    )
                     time.sleep(3)
                     print(f"✅ [Ready] 零成本通道已連通！GCP 特工正借用本機寬頻連線外網。", flush=True)
 

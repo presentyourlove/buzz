@@ -1975,6 +1975,23 @@ just reset          # ⚠️  Wipe data + recreate
     - `scripts/update_pollen_rules.py`：注入 Pollen 甦醒防失憶提示詞遷移腳本
     - `README.md`：記錄 Phase 94 改造落盤成果
 
+- **Phase 95: Windows 開機自動靜默同步 GCP 特工日誌 (2026-12-01)**
+  - **實作背景與痛點**：
+    - 9 位特工全數常駐於 GCP 雲端，Windows 重開機後本機背景同步任務會停止，導致新 Buzz Desktop UI 的 `ManagedAgentLogPanel` 無法即時讀取最新雲端特工日誌。
+  - **落地內容**：
+    1. **無黑窗靜默啟動器 (`scripts/gcp_log_sync_autostart.pyw`)**：
+       - 具備 WMI/CIM 進程偵測單例排重防護，避免重複雙開。
+       - 使用 `CREATE_NO_WINDOW | DETACHED_PROCESS` 靜默啟動 `scripts/gcp_zero_cost_gateway.py`，等待 `127.0.0.1:2222` IAP SSH 隧道就緒後，再啟動 `scripts/gcp_agent_log_bridge.py --daemon --interval 15`。
+    2. **Windows 開機自動啟動註冊 (`Buzz-GCP-Log-Sync.lnk`)**：
+       - 於 `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\` 建立無窗啟動捷徑，電腦每次開機登入即自動恢復雲端日誌每 15 秒同步。
+  - **驗收結果**：
+    - `127.0.0.1:2222` IAP 隧道監聽正常、本機 `%APPDATA%\xyz.block.buzz.app\agents\logs\` 日誌已即時更新至最新狀態、重複觸發啟動器單例排重驗證通過。
+  - **受影響檔案清單**：
+    - `scripts/gcp_log_sync_autostart.pyw`：新增 Windows 無黑窗單例靜默啟動器
+    - `scripts/gcp_agent_log_bridge.py`：補齊 Windows `CREATE_NO_WINDOW` 與 `SW_HIDE` 隱藏旗標，消除每 15 秒 SSH 輪詢閃出 cmd 黑窗問題 (2026-12-02)
+    - `scripts/gcp_zero_cost_gateway.py`：補齊啟動 `gcloud.cmd` 與 `ssh` 反向隧道時之 Windows 隱藏視窗與 `stdin=DEVNULL` 防護 (2026-12-02)
+    - `README.md`：記錄 Phase 95 開機自動同步日誌與無黑窗修正機制
+
 ---
 
 <p align="center">

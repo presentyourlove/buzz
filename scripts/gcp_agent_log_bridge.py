@@ -31,6 +31,20 @@ DEFAULT_REMOTE_LOG_DIR = os.environ.get("BUZZ_GCP_LOG_DIR", "/home/ubuntu/.confi
 DEFAULT_RELAY_URL = "wss://presentyourlove.communities.buzz.xyz"
 DEFAULT_TAIL_BYTES = 131072
 DEFAULT_POLL_INTERVAL_SECS = 15
+SW_HIDE = 0
+
+
+def _windows_hidden_subprocess_kwargs() -> dict:
+    """回傳 Windows 子進程無黑窗隱藏參數，避免定期 SSH 輪詢閃出主控台視窗。"""
+    if sys.platform != "win32":
+        return {}
+    startupinfo = subprocess.STARTUPINFO()
+    startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    startupinfo.wShowWindow = SW_HIDE
+    return {
+        "creationflags": subprocess.CREATE_NO_WINDOW,
+        "startupinfo": startupinfo,
+    }
 
 
 def resolve_local_agents_dir() -> Path:
@@ -116,7 +130,15 @@ def fetch_remote_logs(
         cmd.extend(["-i", ssh_key])
     cmd.extend([ssh_target, remote_script])
 
-    res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=25)
+    res = subprocess.run(
+        cmd,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=25,
+        **_windows_hidden_subprocess_kwargs(),
+    )
     if res.returncode != 0:
         raise RuntimeError(f"SSH 同步失敗 (exit={res.returncode}): {res.stderr.strip()}")
     return parse_remote_bundle(res.stdout)
