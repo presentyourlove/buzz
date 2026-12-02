@@ -38,6 +38,8 @@ pub mod harness;
 pub mod structured_envelope;
 pub mod acp;
 pub mod gateway;
+pub mod semantic_router;
+pub mod compliance_sentinel;
 
 pub mod anymodelbot;
 pub mod agentic_rag;

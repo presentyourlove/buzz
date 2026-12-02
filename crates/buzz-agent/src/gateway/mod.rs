@@ -111,11 +111,13 @@ mod tests {
         let result = gateway
             .execute_with_resilience(|node| {
                 calls += 1;
+                let node_name = node.name.clone();
+                let current_calls = calls;
                 async move {
-                    if calls < 2 {
+                    if current_calls < 2 {
                         Err((429, "Rate limit hit"))
                     } else {
-                        Ok(format!("Success from {}", node.name))
+                        Ok(format!("Success from {}", node_name))
                     }
                 }
             })

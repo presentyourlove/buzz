@@ -2003,6 +2003,28 @@ just reset          # ⚠️  Wipe data + recreate
     - `crates/buzz-agent/Cargo.toml`：補齊 `tokio-util` 工作區依賴以支援 `acp` 優雅停機模組
     - `README.md`：記錄 Phase 96 無損升級與 `checkpoint-20261202-stable` 里程碑
 
+- **Phase 97: A1～A9 後台架構進化代工落地與 17 項核心模組 AST 驗證 (2026-12-02)**
+  - **代工交付總覽**：
+    - **A1 `buzz-llm-gateway`**：驗證並修復測試閉包生命週期，完成請求佇列、指數退避與熔斷降級全套 Rust 驗證（5/5 PASS）。
+    - **A2 `system-health-guardian`**：無損同步四維度監控（CPU/記憶體/延遲/錯誤率 + 自動熔斷），JS（9/9）與 Python（8/8）全綠通過。
+    - **A3 `proactive-trigger-orchestrator`**：驗證 Cron ➔ 持久化佇列與 Daemon 排程引擎（37/37 Rust 單元測試 PASS）。
+    - **A4 `global-event-semantic-router`**：落地原生 Rust 模組 `crates/buzz-agent/src/semantic_router.rs`（支援 NIP-ER `kind:30300` 排程分發、去重快取與熔斷降級，3/3 PASS）並同步 Python 原型。
+    - **A5 `automated-compliance-audit-sentinel`**：落地原生 Rust 模組 `crates/buzz-agent/src/compliance_sentinel.rs`（機密外洩/PII/禁令檢測、`RiskLevel`/`Action` 裁決與結構化 `AuditLog`，3/3 PASS；Python 18/18 PASS）。
+    - **A6 `upstream-sync-resolver` & `obsidian-digest-sync`**：無損同步最新技能至主幹，`obsidian-digest-sync` 9/9 PASS。
+    - **A7 Antigravity 移交協議標準化**：新增 `docs/ANTIGRAVITY_HANDOFF_PROTOCOL.md` 與 `scripts/antigravity_handoff_validator.py`（4/4 自測 PASS）。
+    - **A8 & A9 17 項核心模組 AST 符號驗證**：新增 `scripts/ast_symbol_verifier.py`，對 A1～A7 與 `daemon_dispatch.rs`（`EventDispatcher::dispatch` 與 `Kind::Custom(30300)`）執行自動化 AST 掃描驗證，**17/17 PASS**，產出報告 `PLANS/AST_SYMBOL_INTEGRITY_REPORT.md`。
+  - **受影響檔案清單**：
+    - `crates/buzz-agent/src/semantic_router.rs`：新增 A4 原生 Rust 全域語義路由器
+    - `crates/buzz-agent/src/compliance_sentinel.rs`：新增 A5 原生 Rust 自動化合規審計哨兵
+    - `crates/buzz-agent/src/lib.rs`：導出 `semantic_router` 與 `compliance_sentinel` 模組
+    - `crates/buzz-agent/src/gateway/mod.rs`：修正異步測試閉包生命週期捕獲問題
+    - `docs/ANTIGRAVITY_HANDOFF_PROTOCOL.md`：Antigravity 移交協議標準規範文件
+    - `scripts/antigravity_handoff_validator.py`：移交區塊五大必填欄位自動化驗證器
+    - `scripts/ast_symbol_verifier.py`：17 項核心模組 AST 符號完整性驗證工具
+    - `PLANS/AST_SYMBOL_INTEGRITY_REPORT.md`：17/17 AST 符號完整性驗證報告
+    - `skills/`：`system-health-guardian`、`upstream-sync-resolver`、`obsidian-digest-sync`、`semantic-router`、`compliance-audit-sentinel` 與 `skills.lock`（28 項技能鎖定）
+    - `README.md`：記錄 Phase 97 A1～A9 後台代工完整交付結果
+
 ---
 
 <p align="center">

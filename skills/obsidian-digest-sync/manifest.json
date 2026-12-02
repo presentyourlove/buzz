@@ -1,43 +1,81 @@
 {
   "name": "obsidian-digest-sync",
-  "version": "1.0.0",
-  "description": "Obsidian 摘要同步技能 - 將每日進化報告自動同步至 Obsidian 知識庫",
+  "version": "2.0.0",
+  "description": "Obsidian 摘要同步技能升級 MVP - 語義分塊 + 向量索引 (HNSW) + pre_task_hook 冷記憶植入",
   "author": "Pollen",
   "license": "MIT",
-  "entry": "main.js",
+  "entry": "main.py",
   "capabilities": [
-    "daily-digest-generation",
+    "semantic-chunking",
+    "hnsw-vector-indexing",
+    "pre-task-hook-injection",
     "obsidian-vault-sync",
-    "markdown-template-rendering",
-    "tag-based-organization"
+    "conversation-search"
   ],
   
   "config_schema": {
     "vault_path": {
       "type": "string",
       "description": "Obsidian Vault 絕對路徑",
-      "required": true
+      "required": true,
+      "default": "/opt/buzz-obsidian"
     },
-    "daily_note_folder": {
+    "index_path": {
       "type": "string",
-      "description": "每日筆記資料夾相對路徑",
-      "default": "wiki/02-Conversation-Digest/Daily"
+      "description": "向量索引持久化路徑",
+      "default": "skills/obsidian-digest-sync/index_data"
     },
-    "tags": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      },
-      "description": "自動添加的標籤",
-      "default": [
-        "daily-evolution",
-        "buzz",
-        "auto-sync"
-      ]
+    "chunk_target": {
+      "type": "integer",
+      "description": "目標分塊數 (每 5000 字符)",
+      "default": 15
+    },
+    "chunk_overlap_tokens": {
+      "type": "integer",
+      "description": "分塊重疊 Token 數",
+      "default": 100
+    },
+    "hnsw_m": {
+      "type": "integer",
+      "description": "HNSW M 參數 (最大連接數)",
+      "default": 16
+    },
+    "hnsw_ef_construction": {
+      "type": "integer",
+      "description": "HNSW 構建時 ef 參數",
+      "default": 200
+    },
+    "hnsw_ef_search": {
+      "type": "integer",
+      "description": "HNSW 搜索時 ef 參數",
+      "default": 50
+    },
+    "hook_target_path": {
+      "type": "string",
+      "description": "pre_task_hook 輸出路徑",
+      "default": "/opt/buzz-obsidian/pre_task_hook.md"
+    },
+    "hook_max_latency_ms": {
+      "type": "integer",
+      "description": "Hook 端到端延遲目標 (毫秒)",
+      "default": 200
+    },
+    "embedder": {
+      "type": "string",
+      "description": "嵌入模型: simple (無外部依賴) 或 sentence-transformers",
+      "default": "simple"
     }
   },
   "hooks": {
-    "on_daily_evolution_complete": "generate_and_sync_digest",
-    "on_manual_trigger": "sync_last_n_days"
+    "pre_task": "inject_cold_memory",
+    "on_conversation_complete": "index_and_chunk",
+    "on_manual_search": "semantic_search"
+  },
+  "cli_commands": {
+    "index": "建立/更新向量索引",
+    "search": "語義搜索 (Top-K 召回)",
+    "hook": "pre_task_hook 冷記憶植入",
+    "stats": "系統統計資訊",
+    "chunk": "單獨測試語義分塊"
   }
 }
