@@ -59,6 +59,7 @@ path = "tests/bin/auth_worker.rs"
 
 [dependencies]
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "io-std", "io-util", "sync", "process", "time", "net"] }
+tokio-util = { workspace = true }
 tokio-tungstenite = { workspace = true }
 redis = { workspace = true }
 deadpool-redis = { workspace = true }
