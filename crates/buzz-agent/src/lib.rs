@@ -1,5 +1,7 @@
 #![cfg_attr(not(windows), forbid(unsafe_code))]
 #![allow(unused_imports, unused_variables, dead_code)]
+// Test code may use the production bans in clippy.toml.
+#![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_macros))]
 mod agent;
 pub mod auth;
 mod auth_http;
@@ -1201,6 +1203,10 @@ async fn acquire_session(
     // clients target *this* turn (rejecting steers aimed at a turn that already
     // ended); the channel carries mid-turn injections to the run loop.
     s.active_run_id = Some(run_id.clone());
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "steer messages come from one client during one turn"
+    )]
     let (steer_tx, steer_rx) = mpsc::unbounded_channel();
     s.steer_tx = Some(steer_tx);
     let effective_model = s.effective_model.clone();
